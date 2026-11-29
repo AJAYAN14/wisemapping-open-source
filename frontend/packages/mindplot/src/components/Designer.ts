@@ -48,6 +48,7 @@ import EventBusDispatcher from './layout/EventBusDispatcher';
 
 import LayoutManager from './layout/LayoutManager';
 import type { LayoutType } from './layout/LayoutType';
+import { LAYOUT_ORIENTATION } from './layout/LayoutType';
 
 import { $notify } from './model/ToolbarNotifier';
 import type { StrokeStyle } from './model/RelationshipModel';
@@ -1352,8 +1353,7 @@ class Designer extends EventDispispatcher<DesignerEvents> {
     mindmap.setLayout(layout);
 
     const layoutManager = this._eventBussDispatcher.getLayoutManager();
-    const orientation =
-      layout === 'tree' ? ('vertical' as const) : ('horizontal' as const);
+    const orientation = LAYOUT_ORIENTATION[layout];
 
     // Update topic orientations before layoutManager.setLayoutType runs layout(true),
     // so Topic.setPosition/redraw and Selection overlays see the new orientation immediately.

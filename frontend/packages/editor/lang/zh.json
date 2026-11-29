@@ -113,6 +113,12 @@
   "layout-selector.title": {
     "defaultMessage": "导图布局"
   },
+  "layout.logic.description": {
+    "defaultMessage": "中心主题在左侧，所有分支向右展开并按顺序从上往下排列。"
+  },
+  "layout.logic.name": {
+    "defaultMessage": "逻辑图（右侧从上到下）"
+  },
   "layout.mindmap.description": {
     "defaultMessage": "以中心主题向左右两侧对称发散，适合头脑风暴。"
   },
@@ -120,10 +126,10 @@
     "defaultMessage": "思维导图（左右平衡）"
   },
   "layout.tree.description": {
-    "defaultMessage": "自上而下逐层展开，适合按常规阅读顺序梳理结构。"
+    "defaultMessage": "自上而下逐层分支，适合层级架构展示。"
   },
   "layout.tree.name": {
-    "defaultMessage": "组织架构图（从上往下）"
+    "defaultMessage": "组织架构图（竖向展开）"
   },
   "link.help_text": {
     "defaultMessage": "地址无效"

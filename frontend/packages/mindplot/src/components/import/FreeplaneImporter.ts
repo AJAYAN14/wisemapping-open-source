@@ -31,7 +31,7 @@ import { htmlToPlainText } from './support/HtmlText';
 import { applyFreemindFont } from './support/FreemindFont';
 import TopicIdSequence from './support/TopicIdSequence';
 import { ownEntry } from './support/IconEmoji';
-import { alternatingSidePosition } from './support/MainTopicPosition';
+import { sidePosition } from './support/MainTopicPosition';
 import type { WiseIcon } from './FreemindIconConverter';
 import FreemindIconConverter from './FreemindIconConverter';
 import type { TopicShapeType } from '../model/INodeModel';
@@ -124,7 +124,7 @@ class FreeplaneImporter extends Importer {
   private buildMindmap(rootNode: Element, mapName: string): Mindmap {
     const mindmap = new Mindmap(mapName);
     mindmap.setTheme('prism');
-    mindmap.setLayout('tree');
+    mindmap.setLayout('logic');
 
     const centralTopic = mindmap.createNode('CentralTopic', this.ids.next());
     this.mapNodeId(rootNode, centralTopic);
@@ -154,7 +154,7 @@ class FreeplaneImporter extends Importer {
     const topic = mindmap.createNode('MainTopic', this.ids.next());
     this.mapNodeId(freeplaneNode, topic);
 
-    const position = alternatingSidePosition(order);
+    const position = sidePosition(order, 1);
     topic.setText(FreeplaneImporter.nodeText(freeplaneNode) || 'Untitled');
     topic.setPosition(position.x, position.y);
     topic.setOrder(order);

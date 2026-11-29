@@ -34,6 +34,21 @@ import {
   PaneHeaderTitle,
 } from '../shared/StyledPane';
 
+const LogicRightIcon = (props: SvgIconProps): ReactElement => (
+  <SvgIcon {...props} viewBox="0 0 36 36">
+    <rect x="3" y="14" width="11" height="8" rx="2" fill="currentColor" />
+    <path
+      d="M14 18H20M20 8V28M20 8H23M20 18H23M20 28H23"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      fill="none"
+    />
+    <rect x="23" y="5" width="10" height="6" rx="1.6" fill="currentColor" />
+    <rect x="23" y="15" width="10" height="6" rx="1.6" fill="currentColor" />
+    <rect x="23" y="25" width="10" height="6" rx="1.6" fill="currentColor" />
+  </SvgIcon>
+);
+
 const MindmapLayoutIcon = (props: SvgIconProps): ReactElement => (
   <SvgIcon {...props} viewBox="0 0 36 36">
     <rect x="13" y="14" width="10" height="8" rx="2" fill="currentColor" />
@@ -123,7 +138,7 @@ type LayoutSelectorProps = {
 
 const LayoutSelector = ({ closeModal, layoutModel }: LayoutSelectorProps): ReactElement => {
   const intl = useIntl();
-  const currentLayout = layoutModel.getValue() || 'tree';
+  const currentLayout = layoutModel.getValue() || 'logic';
 
   const options: Array<{
     id: LayoutType;
@@ -132,16 +147,16 @@ const LayoutSelector = ({ closeModal, layoutModel }: LayoutSelectorProps): React
     icon: ReactElement;
   }> = [
     {
-      id: 'tree',
+      id: 'logic',
       name: intl.formatMessage({
-        id: 'layout.tree.name',
-        defaultMessage: '组织架构图（从上往下）',
+        id: 'layout.logic.name',
+        defaultMessage: '逻辑图（右侧从上到下）',
       }),
       description: intl.formatMessage({
-        id: 'layout.tree.description',
-        defaultMessage: '自上而下逐层展开，适合按常规阅读顺序梳理结构。',
+        id: 'layout.logic.description',
+        defaultMessage: '中心主题在左侧，所有分支向右展开并按顺序从上往下排列。',
       }),
-      icon: <TreeLayoutIcon sx={{ fontSize: 28 }} />,
+      icon: <LogicRightIcon sx={{ fontSize: 28 }} />,
     },
     {
       id: 'mindmap',
@@ -154,6 +169,18 @@ const LayoutSelector = ({ closeModal, layoutModel }: LayoutSelectorProps): React
         defaultMessage: '以中心主题向左右两侧对称发散，适合头脑风暴。',
       }),
       icon: <MindmapLayoutIcon sx={{ fontSize: 28 }} />,
+    },
+    {
+      id: 'tree',
+      name: intl.formatMessage({
+        id: 'layout.tree.name',
+        defaultMessage: '组织架构图（竖向展开）',
+      }),
+      description: intl.formatMessage({
+        id: 'layout.tree.description',
+        defaultMessage: '自上而下逐层分支，适合层级架构展示。',
+      }),
+      icon: <TreeLayoutIcon sx={{ fontSize: 28 }} />,
     },
   ];
 

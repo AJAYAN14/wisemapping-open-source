@@ -30,8 +30,11 @@ import type { OrientationType } from './LayoutType';
 class OriginalLayout {
   private _treeSet: RootedTreeSet;
 
-  constructor(treeSet: RootedTreeSet) {
+  private _singleSide: 'right' | undefined;
+
+  constructor(treeSet: RootedTreeSet, singleSide?: 'right') {
     this._treeSet = treeSet;
+    this._singleSide = singleSide;
   }
 
   getOrientation(): OrientationType {
@@ -41,7 +44,9 @@ class OriginalLayout {
   createNode(id: number, size: SizeType, position: PositionType, type: string): Node {
     $assert(typeof id === 'number', 'id can not be null');
     const strategy: ChildrenSorterStrategy =
-      type === 'root' ? OriginalLayout.BALANCED_SORTER : OriginalLayout.SYMMETRIC_SORTER;
+      type === 'root' && !this._singleSide
+        ? OriginalLayout.BALANCED_SORTER
+        : OriginalLayout.SYMMETRIC_SORTER;
     return new Node(id, size, position, strategy);
   }
 
@@ -109,7 +114,8 @@ class OriginalLayout {
   }
 
   private _migrateNodeOrdering(node: Node, isRoot: boolean): void {
-    node.setSorter(isRoot ? OriginalLayout.BALANCED_SORTER : OriginalLayout.SYMMETRIC_SORTER);
+    const useBalanced = isRoot && !this._singleSide;
+    node.setSorter(useBalanced ? OriginalLayout.BALANCED_SORTER : OriginalLayout.SYMMETRIC_SORTER);
 
     const children = this._treeSet.getChildren(node);
     if (children.length === 0) {
@@ -117,7 +123,7 @@ class OriginalLayout {
     }
 
     const sortedChildren = [...children].sort((a, b) => (a.getOrder() ?? 0) - (b.getOrder() ?? 0));
-    if (isRoot) {
+    if (useBalanced) {
       const midpoint = Math.ceil(sortedChildren.length / 2);
       sortedChildren.forEach((child, index) => {
         if (index < midpoint) {

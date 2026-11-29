@@ -114,7 +114,7 @@ const escapeXmlAttr = (value: string): string =>
     .replace(/'/g, '&apos;');
 
 const buildDefaultMapXml = (id: number, title: string): string =>
-  `<map name="${id}" version="tango" layout="tree"><topic central="true" text="${escapeXmlAttr(title)}" id="1" fontStyle=";;#ffffff;;;"></topic></map>`;
+  `<map name="${id}" version="tango" layout="logic"><topic central="true" text="${escapeXmlAttr(title)}" id="1" fontStyle=";;#ffffff;;;"></topic></map>`;
 
 const loadMockMaps = (): MapInfo[] => readJsonArray<MapInfo>(MOCK_MAPS_KEY);
 

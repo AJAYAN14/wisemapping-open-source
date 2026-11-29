@@ -16,7 +16,7 @@
  *   limitations under the License.
  */
 
-export const LAYOUT_TYPES = ['mindmap', 'tree'] as const;
+export const LAYOUT_TYPES = ['mindmap', 'logic', 'tree'] as const;
 
 export type LayoutType = (typeof LAYOUT_TYPES)[number];
 
@@ -24,6 +24,7 @@ export type OrientationType = 'horizontal' | 'vertical';
 
 export const LAYOUT_ORIENTATION: Record<LayoutType, OrientationType> = {
   mindmap: 'horizontal',
+  logic: 'horizontal',
   tree: 'vertical',
 };
 

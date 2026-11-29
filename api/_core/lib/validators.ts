@@ -228,7 +228,7 @@ function escapeXmlAttr(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
-export function buildDefaultMindmapXml(title: string, layout = 'tree'): string {
-  const safeLayout = layout.trim() || 'tree';
+export function buildDefaultMindmapXml(title: string, layout = 'logic'): string {
+  const safeLayout = layout.trim() || 'logic';
   return `<map version="tango" theme="prism" layout="${escapeXmlAttr(safeLayout)}"><topic central="true" text="${escapeXmlAttr(title)}"/></map>`;
 }

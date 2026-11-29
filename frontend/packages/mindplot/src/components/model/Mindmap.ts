@@ -56,7 +56,7 @@ class Mindmap extends IMindmap {
     this._theme = 'prism'; // Default theme
     this._version = version;
     this._id = id;
-    this._layout = 'tree'; // Default layout
+    this._layout = 'logic'; // Default layout
   }
 
   getTheme(): ThemeType {

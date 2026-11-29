@@ -113,10 +113,10 @@ describe('XMindImporter inputs', () => {
 
 describe('XMindImporter layout', () => {
   it.each([
-    ['org.xmind.ui.org-chart.down', 'tree'],
-    ['org.xmind.ui.logic.right', 'tree'],
-    ['org.xmind.ui.map.clockwise', 'tree'],
-    ['org.xmind.ui.spreadsheet', 'tree'],
+    ['org.xmind.ui.org-chart.down', 'logic'],
+    ['org.xmind.ui.logic.right', 'logic'],
+    ['org.xmind.ui.map.clockwise', 'logic'],
+    ['org.xmind.ui.spreadsheet', 'logic'],
   ])('maps the structure %s of the root topic to the %s layout', async (structure, layout) => {
     const mindmap = await importMap(JSON.stringify(sheet({ structureClass: structure })));
     expect(mindmap.getLayout()).toBe(layout);
@@ -132,7 +132,7 @@ describe('XMindImporter layout', () => {
         ],
       },
     );
-    expect((await importMap(JSON.stringify(withExtensions))).getLayout()).toBe('tree');
+    expect((await importMap(JSON.stringify(withExtensions))).getLayout()).toBe('logic');
   });
 
   it('maps the structure of an XML root topic', async () => {
@@ -140,6 +140,6 @@ describe('XMindImporter layout', () => {
       '<topic id="r">',
       '<topic id="r" structure-class="org.xmind.ui.fishbone">',
     );
-    expect((await importMap(tree)).getLayout()).toBe('tree');
+    expect((await importMap(tree)).getLayout()).toBe('logic');
   });
 });

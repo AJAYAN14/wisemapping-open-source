@@ -67,6 +67,7 @@ import toWiseMappingXml from './support/MindmapXml';
 import TopicIdSequence from './support/TopicIdSequence';
 import readZipEntries from './support/ZipEntries';
 import { ownEntry, PRIORITY_EMOJIS } from './support/IconEmoji';
+import { sidePosition } from './support/MainTopicPosition';
 import type PositionType from '../PositionType';
 
 // XMind data structures
@@ -675,18 +676,14 @@ class XMindImporter extends Importer {
     return xmindColor;
   }
 
-  private calculatePosition(order: number, depth: number, siblingCount: number): PositionType {
-    const horizontalSpacing = 220;
-    const verticalSpacing = 140;
-    const x = (order - (siblingCount - 1) / 2) * horizontalSpacing;
-    const y = depth * verticalSpacing;
-    return { x, y };
+  private calculatePosition(order: number, _depth: number, _siblingCount: number): PositionType {
+    return sidePosition(order, 1);
   }
 
   private createMindmap(nameMap: string): Mindmap {
     const mindmap = new Mindmap(nameMap);
     mindmap.setTheme('prism');
-    mindmap.setLayout('tree');
+    mindmap.setLayout('logic');
     return mindmap;
   }
 

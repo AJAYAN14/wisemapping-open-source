@@ -385,6 +385,18 @@
       "value": "导图布局"
     }
   ],
+  "layout.logic.description": [
+    {
+      "type": 0,
+      "value": "中心主题在左侧，所有分支向右展开并按顺序从上往下排列。"
+    }
+  ],
+  "layout.logic.name": [
+    {
+      "type": 0,
+      "value": "逻辑图（右侧从上到下）"
+    }
+  ],
   "layout.mindmap.description": [
     {
       "type": 0,
@@ -400,13 +412,13 @@
   "layout.tree.description": [
     {
       "type": 0,
-      "value": "自上而下逐层展开，适合按常规阅读顺序梳理结构。"
+      "value": "自上而下逐层分支，适合层级架构展示。"
     }
   ],
   "layout.tree.name": [
     {
       "type": 0,
-      "value": "组织架构图（从上往下）"
+      "value": "组织架构图（竖向展开）"
     }
   ],
   "link.help_text": [

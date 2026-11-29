@@ -110,7 +110,7 @@ describe('extractSubtreeMindmap', () => {
     const subtree = extractSubtreeMindmap(mindmap, branchA);
 
     expect(subtree.getTheme()).toBe('prism');
-    expect(subtree.getLayout()).toBe('tree');
+    expect(subtree.getLayout()).toBe('logic');
     expect(subtree.getDescription()).toBe('Sample description');
     expect(subtree.getCanvasStyle()).toEqual({ backgroundColor: '#f8fafc' });
     expect(subtree.getBranches()).toHaveLength(1);

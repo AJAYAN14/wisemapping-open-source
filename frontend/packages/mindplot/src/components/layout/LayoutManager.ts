@@ -58,6 +58,8 @@ class LayoutManager extends EventDispispatcher<LayoutManagerEvents> {
 
   private _mindmapLayout: OriginalLayout;
 
+  private _logicLayout: OriginalLayout;
+
   private _treeLayout: TreeLayout;
 
   private _layoutType: LayoutType;
@@ -83,6 +85,7 @@ class LayoutManager extends EventDispispatcher<LayoutManagerEvents> {
 
     this._treeSet = new RootedTreeSet();
     this._mindmapLayout = new OriginalLayout(this._treeSet);
+    this._logicLayout = new OriginalLayout(this._treeSet, 'right');
     this._treeLayout = new TreeLayout(this._treeSet);
     this._layoutType = layoutType;
     this._rootNodeId = rootNodeId;
@@ -99,7 +102,13 @@ class LayoutManager extends EventDispispatcher<LayoutManagerEvents> {
   }
 
   private _getCurrentLayout(): OriginalLayout | TreeLayout {
-    return this._layoutType === 'mindmap' ? this._mindmapLayout : this._treeLayout;
+    if (this._layoutType === 'tree') {
+      return this._treeLayout;
+    }
+    if (this._layoutType === 'logic') {
+      return this._logicLayout;
+    }
+    return this._mindmapLayout;
   }
 
   updateNodeSize(id: number, size: SizeType): void {
@@ -287,6 +296,8 @@ class LayoutManager extends EventDispispatcher<LayoutManagerEvents> {
 
       if (layoutType === 'tree') {
         this._treeLayout.migrateFromLayout();
+      } else if (layoutType === 'logic') {
+        this._logicLayout.migrateFromLayout(this._rootNodeId);
       } else if (layoutType === 'mindmap') {
         this._mindmapLayout.migrateFromLayout(this._rootNodeId);
       }

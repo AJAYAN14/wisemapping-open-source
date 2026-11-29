@@ -203,9 +203,6 @@ class MindManagerImporter extends Importer {
 
   private styleGroup: Element | undefined;
 
-  // 1 or -1 when every main topic grows on the right or on the left of the central topic.
-  private mainTopicsSide: number | undefined;
-
   constructor(map: MindManagerRawInput) {
     super();
     this.mindManagerInput = map;
@@ -229,7 +226,7 @@ class MindManagerImporter extends Importer {
   private buildMindmap(rootTopic: MindManagerTopic, nameMap: string, doc: Document): Mindmap {
     const mindmap = new Mindmap(nameMap);
     mindmap.setTheme('prism');
-    mindmap.setLayout('tree');
+    mindmap.setLayout('logic');
 
     const centralTopic = mindmap.createNode('CentralTopic', this.ids.next());
     this.mapTopicId(rootTopic, centralTopic);
@@ -237,43 +234,8 @@ class MindManagerImporter extends Importer {
     this.addFeatures(centralTopic, rootTopic);
     mindmap.addBranch(centralTopic);
 
-    // The main topics go on the side of the growth direction of the central topic or, if it grows
-    // on both sides, on the side of their offset or, without one, on the side with fewer topics.
-    let right = 0;
-    let left = 0;
-    const atLeft = (rootTopic.children ?? []).map((topic) => {
-      let result: boolean;
-      if (this.mainTopicsSide) {
-        result = this.mainTopicsSide < 0;
-      } else {
-        result = topic.offset ? topic.offset.x < 0 : left < right;
-      }
-      if (result) {
-        left++;
-      } else {
-        right++;
-      }
-      return result;
-    });
-
-    // Even orders are on the right, odd ones on the left, from top to bottom. On both sides,
-    // MindManager lays them out clockwise: the right ones in document order from the top, the left
-    // ones from the bottom.
-    const clockwise = !this.mainTopicsSide;
-    let rightIndex = 0;
-    let leftIndex = 0;
     rootTopic.children?.forEach((topic, index) => {
-      let sideIndex: number;
-      if (!atLeft[index]) {
-        sideIndex = rightIndex++;
-      } else {
-        sideIndex = clockwise ? left - 1 - leftIndex : leftIndex;
-        leftIndex++;
-      }
-      const order = index;
-      centralTopic.append(
-        this.convertTopic(mindmap, topic, order, sideIndex, atLeft[index] ? -1 : 1),
-      );
+      centralTopic.append(this.convertTopic(mindmap, topic, index, index, 1));
     });
 
     // Floating topics are isolated topics, placed at their offset from the central topic.
@@ -450,7 +412,6 @@ class MindManagerImporter extends Importer {
     }
 
     this.styleGroup = this.findChildByTagName(mapElement, 'StyleGroup');
-    this.mainTopicsSide = this.growthSide(rootTopic);
     return this.parseTopic(rootTopic, 'Root', 0);
   }
 
@@ -472,34 +433,6 @@ class MindManagerImporter extends Importer {
       .filter(({ level }) => Number.isInteger(level) && level <= depth - 1)
       .sort((a, b) => b.level - a.level);
     return levels[0]?.group;
-  }
-
-  /**
-   * The side where the main topics grow: the SubTopicsGrowthDirection of the SubTopicsShape of the
-   * central topic, or of the DefaultSubTopicsShape of the RootTopicDefaultsGroup. 1 for Right, -1
-   * for Left, undefined for both sides (LeftAndRight, AutomaticHorizontal).
-   */
-  private growthSide(rootTopic: Element): number | undefined {
-    const attribute = 'SubTopicsGrowthDirection';
-    const own = MindManagerImporter.attr(
-      this.findChildByTagName(rootTopic, 'SubTopicsShape'),
-      attribute,
-    );
-    const defaults = this.defaultsGroup('Root', 0);
-    const byDefault =
-      defaults &&
-      MindManagerImporter.attr(
-        this.findChildByTagName(defaults, 'DefaultSubTopicsShape'),
-        attribute,
-      );
-    switch ((own || byDefault)?.replace(MINDJET_URN, '')) {
-      case 'Right':
-        return 1;
-      case 'Left':
-        return -1;
-      default:
-        return undefined;
-    }
   }
 
   /**

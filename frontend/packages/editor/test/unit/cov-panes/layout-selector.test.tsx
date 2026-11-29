@@ -47,12 +47,13 @@ const renderSelector = (initial: LayoutType) => {
 };
 
 describe('LayoutSelector', () => {
-  it('marks tree as selected and switches to mindmap when clicked', () => {
-    const { closeModal, setValue } = renderSelector('tree');
+  it('marks logic as selected and switches to mindmap or tree when clicked', () => {
+    const { closeModal, setValue } = renderSelector('logic');
     const radios = screen.getAllByRole('radio');
-    expect(radios).toHaveLength(2);
+    expect(radios).toHaveLength(3);
     expect(radios[0]).toHaveAttribute('aria-checked', 'true');
     expect(radios[1]).toHaveAttribute('aria-checked', 'false');
+    expect(radios[2]).toHaveAttribute('aria-checked', 'false');
 
     fireEvent.click(radios[1]!);
     expect(setValue).toHaveBeenCalledWith('mindmap');

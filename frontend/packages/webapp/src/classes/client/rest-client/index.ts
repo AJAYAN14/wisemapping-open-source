@@ -428,7 +428,7 @@ export default class RestClient implements Client {
   createMap(model: BasicMapInfo): Promise<number> {
     const handler = (success: (mapId: number) => void, reject: (error: ErrorInfo) => void) => {
       const theme = 'prism';
-      const layout = 'tree';
+      const layout = 'logic';
       const folderIdParam =
         model.folderId !== undefined && model.folderId !== null
           ? `&folderId=${encodeURIComponent(String(model.folderId))}`

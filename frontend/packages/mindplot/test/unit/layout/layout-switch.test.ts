@@ -77,4 +77,30 @@ describe('layout switch migration (BL5-82)', () => {
     expect(children[0]!.y).toBeLessThan(children[1]!.y);
     expect(children[1]!.y).toBeLessThan(children[2]!.y);
   });
+
+  it('places all central topic children on the right, top to bottom, in logic layout', () => {
+    const manager = new LayoutManager(0, ROOT_SIZE, 'logic');
+    expect(manager.find(0).getSorter()).toBeInstanceOf(SymmetricSorter);
+
+    manager.addNode(1, SIZE, { x: 0, y: 0 }).connectNode(0, 1, 0);
+    manager.addNode(2, SIZE, { x: 0, y: 0 }).connectNode(0, 2, 1);
+    manager.addNode(3, SIZE, { x: 0, y: 0 }).connectNode(0, 3, 2);
+    manager.layout(true);
+
+    const children = [1, 2, 3].map((id) => manager.find(id).getPosition());
+    children.forEach((child) => expect(child.x).toBeGreaterThan(0));
+    expect(children[0]!.x).toBe(children[1]!.x);
+    expect(children[1]!.x).toBe(children[2]!.x);
+    expect(children[0]!.y).toBeLessThan(children[1]!.y);
+    expect(children[1]!.y).toBeLessThan(children[2]!.y);
+
+    // Switching from mindmap to logic compacts orders and moves left-side branches to the right.
+    manager.setLayoutType('mindmap');
+    expect(manager.find(0).getSorter()).toBeInstanceOf(BalancedSorter);
+    expect(manager.find(3).getPosition().x).toBeLessThan(0);
+
+    manager.setLayoutType('logic');
+    expect(manager.find(0).getSorter()).toBeInstanceOf(SymmetricSorter);
+    [1, 2, 3].forEach((id) => expect(manager.find(id).getPosition().x).toBeGreaterThan(0));
+  });
 });
