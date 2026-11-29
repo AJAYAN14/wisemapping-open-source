@@ -12,6 +12,7 @@
   - Extended `LayoutType` to `'mindmap' | 'logic' | 'tree'` (`LAYOUT_ORIENTATION.logic = 'horizontal'`), backed by `OriginalLayout(treeSet, 'right')` using `SymmetricSorter` on the central topic so all first-level and descendant branches expand strictly to the right and stack top-to-bottom (`order = 0, 1, 2...`).
   - Set `'logic'` as the default layout for new maps (`Mindmap`, `RestClient.createMap`, `MockClient`, `api/_core/api.ts`, `api/_core/lib/validators.ts`) and all imported maps (`XMindImporter`, `FreeplaneImporter`, `MindManagerImporter` with sequential `index` orders), while preserving `'mindmap'` for legacy maps without an explicit `layout` attribute and keeping `'tree'` (vertical org-chart) available in `LayoutSelector`.
   - Updated `LayoutSelector` (`layout-selector/index.tsx`) and compiled `zh`/`zh-CN` i18n bundles with all 3 layout options (`逻辑图（右侧从上到下）`, `思维导图（左右平衡）`, `组织架构图（竖向展开）`).
+  - Updated `EditorLoadingSkeleton` and `MindmapMiniPreview` (empty and right-only maps) to display the left-anchored, right-expanding top-to-bottom logic chart silhouette (v6.2.2).
 
 ## Previous Fixes (Tree Layout Restoration)
 

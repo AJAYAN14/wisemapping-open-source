@@ -83,9 +83,12 @@ const EditorLoadingSkeleton: React.FC = () => {
             </DesktopOnlyGroup>
             <AppBarDivider />
 
-            {/* Find / Outline */}
+            {/* Find / Outline / Layout */}
             <AppBarIconSkeleton animation="wave" variant="rounded" />
             <AppBarIconSkeleton animation="wave" variant="rounded" />
+            <DesktopOnlyGroup>
+              <AppBarIconSkeleton animation="wave" variant="rounded" />
+            </DesktopOnlyGroup>
 
             {/* Export / Theme on md+, or Overflow trigger on compact screens */}
             <DesktopOnlyGroup>
@@ -100,110 +103,104 @@ const EditorLoadingSkeleton: React.FC = () => {
         </AppBarToolbar>
       </AppBarSkeleton>
 
-      {/* Canvas Area with Prism Mindmap Silhouette */}
+      {/* Canvas Area with Right-Expanding Logic Chart Silhouette */}
       <CanvasSkeleton>
         <MindmapStage>
-          <ConnectorsSvg viewBox="-340 -120 680 240" aria-hidden="true">
-            {/* Central -> Left Main Topics */}
+          <ConnectorsSvg viewBox="-237 -104 474 208" aria-hidden="true">
+            {/* Central -> Right Main Topics (rounded elbow connectors) */}
             <path
-              d="M -90 0 C -130 0, -135 -54, -172 -54"
+              d="M -53 0 H -25 Q -19 0 -19 -6 V -67 Q -19 -73 -13 -73 H 3"
               fill="none"
               stroke={primaryBranchStroke}
               strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
             <path
-              d="M -90 0 C -130 0, -135 54, -172 54"
+              d="M -53 0 H 3"
               fill="none"
               stroke={primaryBranchStroke}
               strokeWidth="2"
-            />
-            {/* Left Main -> SubTopics */}
-            <path
-              d="M -276 -54 C -292 -54, -296 -72, -312 -72"
-              fill="none"
-              stroke={secondaryBranchStroke}
-              strokeWidth="1.5"
+              strokeLinecap="round"
             />
             <path
-              d="M -276 -54 C -292 -54, -296 -36, -312 -36"
+              d="M -53 0 H -25 Q -19 0 -19 6 V 67 Q -19 73 -13 73 H 3"
               fill="none"
-              stroke={secondaryBranchStroke}
-              strokeWidth="1.5"
-            />
-            <path
-              d="M -276 54 C -292 54, -296 54, -312 54"
-              fill="none"
-              stroke={secondaryBranchStroke}
-              strokeWidth="1.5"
+              stroke={primaryBranchStroke}
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
 
-            {/* Central -> Right Main Topics */}
+            {/* Right Main 1 -> SubTopics */}
             <path
-              d="M 90 0 C 130 0, 135 -54, 172 -54"
-              fill="none"
-              stroke={primaryBranchStroke}
-              strokeWidth="2"
-            />
-            <path
-              d="M 90 0 C 130 0, 135 54, 172 54"
-              fill="none"
-              stroke={primaryBranchStroke}
-              strokeWidth="2"
-            />
-            {/* Right Main -> SubTopics */}
-            <path
-              d="M 276 -54 C 292 -54, 296 -72, 312 -72"
+              d="M 119 -73 H 128 Q 133 -73 133 -78 V -86 Q 133 -91 138 -91 H 147"
               fill="none"
               stroke={secondaryBranchStroke}
               strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
             <path
-              d="M 276 -54 C 292 -54, 296 -36, 312 -36"
+              d="M 119 -73 H 128 Q 133 -73 133 -68 V -60 Q 133 -55 138 -55 H 147"
               fill="none"
               stroke={secondaryBranchStroke}
               strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
+
+            {/* Right Main 2 -> SubTopic */}
             <path
-              d="M 276 54 C 292 54, 296 54, 312 54"
+              d="M 119 0 H 147"
               fill="none"
               stroke={secondaryBranchStroke}
               strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+
+            {/* Right Main 3 -> SubTopics */}
+            <path
+              d="M 119 73 H 128 Q 133 73 133 68 V 60 Q 133 55 138 55 H 147"
+              fill="none"
+              stroke={secondaryBranchStroke}
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M 119 73 H 128 Q 133 73 133 78 V 86 Q 133 91 138 91 H 147"
+              fill="none"
+              stroke={secondaryBranchStroke}
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
           </ConnectorsSvg>
 
-          {/* Left Branches */}
-          <BranchSide sx={{ mr: '56px' }}>
-            <BranchGroup>
-              <SubNodesColumn>
-                <SubNodeSkeleton animation="wave" variant="rounded" width={82} />
-                <SubNodeSkeleton animation="wave" variant="rounded" width={72} />
-              </SubNodesColumn>
-              <MainNodeSkeleton animation="wave" variant="rounded" width={112} />
-            </BranchGroup>
-            <BranchGroup>
-              <SubNodesColumn>
-                <SubNodeSkeleton animation="wave" variant="rounded" width={88} />
-              </SubNodesColumn>
-              <MainNodeSkeleton animation="wave" variant="rounded" width={104} />
-            </BranchGroup>
-          </BranchSide>
-
-          {/* Central Topic */}
+          {/* Central Topic on Left */}
           <CentralNodeSkeleton animation="wave" variant="rounded" />
 
-          {/* Right Branches */}
-          <BranchSide sx={{ ml: '56px' }}>
+          {/* Right-Expanding Branches (Top to Bottom) */}
+          <BranchSide sx={{ ml: '56px', width: '234px' }}>
             <BranchGroup>
               <MainNodeSkeleton animation="wave" variant="rounded" width={116} />
               <SubNodesColumn>
-                <SubNodeSkeleton animation="wave" variant="rounded" width={86} />
-                <SubNodeSkeleton animation="wave" variant="rounded" width={70} />
+                <SubNodeSkeleton animation="wave" variant="rounded" width={90} />
+                <SubNodeSkeleton animation="wave" variant="rounded" width={74} />
               </SubNodesColumn>
             </BranchGroup>
             <BranchGroup>
-              <MainNodeSkeleton animation="wave" variant="rounded" width={106} />
+              <MainNodeSkeleton animation="wave" variant="rounded" width={116} />
               <SubNodesColumn>
                 <SubNodeSkeleton animation="wave" variant="rounded" width={84} />
+              </SubNodesColumn>
+            </BranchGroup>
+            <BranchGroup>
+              <MainNodeSkeleton animation="wave" variant="rounded" width={116} />
+              <SubNodesColumn>
+                <SubNodeSkeleton animation="wave" variant="rounded" width={88} />
+                <SubNodeSkeleton animation="wave" variant="rounded" width={70} />
               </SubNodesColumn>
             </BranchGroup>
           </BranchSide>

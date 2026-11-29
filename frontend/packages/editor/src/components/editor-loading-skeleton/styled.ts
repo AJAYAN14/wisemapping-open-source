@@ -205,7 +205,8 @@ export const CentralNodeSkeleton = styled(SkeletonBlock)(({ theme }) => {
 export const BranchSide = styled('div')(({ theme }) => ({
   display: 'none',
   flexDirection: 'column',
-  gap: '28px',
+  alignItems: 'flex-start',
+  gap: '24px',
   position: 'relative',
   zIndex: 1,
   [theme.breakpoints.up('sm')]: {
@@ -222,6 +223,7 @@ export const BranchGroup = styled('div')({
 export const SubNodesColumn = styled('div')({
   display: 'flex',
   flexDirection: 'column',
+  alignItems: 'flex-start',
   gap: '10px',
 });
 

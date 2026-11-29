@@ -73,9 +73,12 @@ const MindmapMiniPreviewComponent = ({ preview, title }: MindmapMiniPreviewProps
   });
 
   const isEmpty = leftBranches.length === 0 && rightBranches.length === 0;
-  const cx = 140;
+  const isSingleSideRight = isEmpty || leftBranches.length === 0;
+  const cx = isSingleSideRight ? 62 : 140;
   const cy = 88;
-  const centerW = Math.min(106, Math.max(66, centralLabel.length * 8.2 + 22));
+  const centerW = isSingleSideRight
+    ? Math.min(92, Math.max(58, centralLabel.length * 7.6 + 18))
+    : Math.min(106, Math.max(66, centralLabel.length * 8.2 + 22));
   const centerH = 26;
 
   const computeYSlots = (count: number): number[] => {
@@ -110,51 +113,61 @@ const MindmapMiniPreviewComponent = ({ preview, title }: MindmapMiniPreviewProps
 
       {isEmpty ? (
         <>
-          <path
-            d={`M ${cx + centerW / 2} ${cy} C ${cx + 52} ${cy}, ${cx + 56} 54, 210 54`}
-            fill="none"
-            stroke={dark ? '#38383A' : '#D1D1D6'}
-            strokeWidth="1.5"
-          />
-          <path
-            d={`M ${cx + centerW / 2} ${cy} C ${cx + 52} ${cy}, ${cx + 56} 122, 210 122`}
-            fill="none"
-            stroke={dark ? '#38383A' : '#D1D1D6'}
-            strokeWidth="1.5"
-          />
-          <path
-            d={`M ${cx - centerW / 2} ${cy} C ${cx - 52} ${cy}, ${cx - 56} 88, 70 88`}
-            fill="none"
-            stroke={dark ? '#38383A' : '#D1D1D6'}
-            strokeWidth="1.5"
-          />
-          <rect
-            x="210"
-            y="45"
-            width="44"
-            height="18"
-            rx="5"
-            fill={dark ? '#2C2C2E' : '#F2F2F7'}
-            stroke={dark ? '#38383A' : '#E5E5EA'}
-          />
-          <rect
-            x="210"
-            y="113"
-            width="44"
-            height="18"
-            rx="5"
-            fill={dark ? '#2C2C2E' : '#F2F2F7'}
-            stroke={dark ? '#38383A' : '#E5E5EA'}
-          />
-          <rect
-            x="26"
-            y="79"
-            width="44"
-            height="18"
-            rx="5"
-            fill={dark ? '#2C2C2E' : '#F2F2F7'}
-            stroke={dark ? '#38383A' : '#E5E5EA'}
-          />
+          {(() => {
+            const startX = cx + centerW / 2;
+            const elbowX = startX + 18;
+            const targetX = 148;
+            const placeholderStroke = dark ? '#38383A' : '#D1D1D6';
+            const subStroke = dark ? '#2C2C2E' : '#E5E5EA';
+            const fill = dark ? '#2C2C2E' : '#F2F2F7';
+            const border = dark ? '#38383A' : '#E5E5EA';
+            return (
+              <>
+                <path
+                  d={`M ${startX} ${cy} H ${elbowX - 5} Q ${elbowX} ${cy} ${elbowX} ${cy - 5} V 53 Q ${elbowX} 48 ${elbowX + 5} 48 H ${targetX}`}
+                  fill="none"
+                  stroke={placeholderStroke}
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d={`M ${startX} ${cy} H ${targetX}`}
+                  fill="none"
+                  stroke={placeholderStroke}
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+                <path
+                  d={`M ${startX} ${cy} H ${elbowX - 5} Q ${elbowX} ${cy} ${elbowX} ${cy + 5} V 123 Q ${elbowX} 128 ${elbowX + 5} 128 H ${targetX}`}
+                  fill="none"
+                  stroke={placeholderStroke}
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M 204 48 H 222"
+                  fill="none"
+                  stroke={subStroke}
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M 204 128 H 222"
+                  fill="none"
+                  stroke={subStroke}
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                />
+                <rect x={targetX} y="39" width="56" height="18" rx="5" fill={fill} stroke={border} />
+                <rect x={targetX} y="79" width="56" height="18" rx="5" fill={fill} stroke={border} />
+                <rect x={targetX} y="119" width="56" height="18" rx="5" fill={fill} stroke={border} />
+                <rect x="222" y="41" width="34" height="14" rx="4" fill={fill} stroke={border} />
+                <rect x="222" y="121" width="34" height="14" rx="4" fill={fill} stroke={border} />
+              </>
+            );
+          })()}
         </>
       ) : (
         <>
@@ -162,16 +175,25 @@ const MindmapMiniPreviewComponent = ({ preview, title }: MindmapMiniPreviewProps
             const y = rightYs[i] ?? cy;
             const style = palette[branch.idx % palette.length]!;
             const startX = cx + centerW / 2;
-            const targetX = 198;
-            const nodeW = Math.min(68, Math.max(38, branch.text.length * 6.8 + 14));
+            const targetX = isSingleSideRight ? 148 : 198;
+            const nodeW = isSingleSideRight
+              ? Math.min(96, Math.max(46, branch.text.length * 7.2 + 16))
+              : Math.min(68, Math.max(38, branch.text.length * 6.8 + 14));
+            const elbowX = startX + 18;
+            const pathD = isSingleSideRight
+              ? Math.abs(y - cy) <= 2
+                ? `M ${startX} ${cy} H ${targetX}`
+                : `M ${startX} ${cy} H ${elbowX - 5} Q ${elbowX} ${cy} ${elbowX} ${cy + Math.sign(y - cy) * 5} V ${y - Math.sign(y - cy) * 5} Q ${elbowX} ${y} ${elbowX + 5} ${y} H ${targetX}`
+              : `M ${startX} ${cy} C ${startX + 20} ${cy}, ${targetX - 20} ${y}, ${targetX} ${y}`;
             return (
               <g key={`r-${branch.idx}`}>
                 <path
-                  d={`M ${startX} ${cy} C ${startX + 20} ${cy}, ${targetX - 20} ${y}, ${targetX} ${y}`}
+                  d={pathD}
                   fill="none"
                   stroke={style.line}
                   strokeWidth="1.5"
                   strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
                 <rect
                   x={targetX}
