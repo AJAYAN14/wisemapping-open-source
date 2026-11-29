@@ -123,20 +123,9 @@ class OriginalLayout {
     }
 
     const sortedChildren = [...children].sort((a, b) => (a.getOrder() ?? 0) - (b.getOrder() ?? 0));
-    if (useBalanced) {
-      const midpoint = Math.ceil(sortedChildren.length / 2);
-      sortedChildren.forEach((child, index) => {
-        if (index < midpoint) {
-          child.setOrder(index * 2);
-        } else {
-          child.setOrder((index - midpoint) * 2 + 1);
-        }
-      });
-    } else {
-      sortedChildren.forEach((child, index) => {
-        child.setOrder(index);
-      });
-    }
+    sortedChildren.forEach((child, index) => {
+      child.setOrder(index);
+    });
 
     children.forEach((child) => {
       this._migrateNodeOrdering(child, false);

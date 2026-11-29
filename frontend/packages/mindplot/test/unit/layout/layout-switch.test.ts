@@ -94,13 +94,56 @@ describe('layout switch migration (BL5-82)', () => {
     expect(children[0]!.y).toBeLessThan(children[1]!.y);
     expect(children[1]!.y).toBeLessThan(children[2]!.y);
 
-    // Switching from mindmap to logic compacts orders and moves left-side branches to the right.
+    // Switching from logic to mindmap assigns balanced sides without scrambling sibling order.
     manager.setLayoutType('mindmap');
     expect(manager.find(0).getSorter()).toBeInstanceOf(BalancedSorter);
-    expect(manager.find(3).getPosition().x).toBeLessThan(0);
+    expect(manager.find(1).getPosition().x).toBeGreaterThan(0);
+    expect(manager.find(2).getPosition().x).toBeLessThan(0);
+    expect(manager.find(3).getPosition().x).toBeGreaterThan(0);
 
     manager.setLayoutType('logic');
     expect(manager.find(0).getSorter()).toBeInstanceOf(SymmetricSorter);
     [1, 2, 3].forEach((id) => expect(manager.find(id).getPosition().x).toBeGreaterThan(0));
+    const afterRoundTrip = [1, 2, 3].map((id) => manager.find(id).getPosition());
+    expect(afterRoundTrip[0]!.y).toBeLessThan(afterRoundTrip[1]!.y);
+    expect(afterRoundTrip[1]!.y).toBeLessThan(afterRoundTrip[2]!.y);
+  });
+
+  it('preserves 1..5 sibling order across repeated logic <-> mindmap <-> tree switches', () => {
+    const manager = new LayoutManager(0, ROOT_SIZE, 'logic');
+    [1, 2, 3, 4, 5].forEach((id, index) => {
+      manager.addNode(id, SIZE, { x: 0, y: 0 }).connectNode(0, id, index);
+    });
+    manager.layout(true);
+
+    // Repeated round-trips used to permute 1,2,3,4,5 -> 1,4,2,5,3 -> 1,5,4,3,2.
+    manager.setLayoutType('mindmap');
+    manager.setLayoutType('logic');
+    manager.setLayoutType('mindmap');
+    manager.setLayoutType('tree');
+    manager.setLayoutType('logic');
+
+    expect([1, 2, 3, 4, 5].map((id) => manager.find(id).getOrder())).toEqual([0, 1, 2, 3, 4]);
+    const positions = [1, 2, 3, 4, 5].map((id) => manager.find(id).getPosition());
+    positions.forEach((pos) => expect(pos.x).toBeGreaterThan(0));
+    for (let i = 0; i < positions.length - 1; i += 1) {
+      expect(positions[i]!.y).toBeLessThan(positions[i + 1]!.y);
+    }
+  });
+
+  it('preserves creation order when migrating an existing mindmap with balanced orders to logic', () => {
+    const manager = new LayoutManager(0, ROOT_SIZE, 'mindmap');
+    [1, 2, 3, 4, 5].forEach((id, index) => {
+      manager.addNode(id, SIZE, { x: 0, y: 0 }).connectNode(0, id, index);
+    });
+    manager.layout(true);
+
+    manager.setLayoutType('logic');
+
+    expect([1, 2, 3, 4, 5].map((id) => manager.find(id).getOrder())).toEqual([0, 1, 2, 3, 4]);
+    const positions = [1, 2, 3, 4, 5].map((id) => manager.find(id).getPosition());
+    for (let i = 0; i < positions.length - 1; i += 1) {
+      expect(positions[i]!.y).toBeLessThan(positions[i + 1]!.y);
+    }
   });
 });
