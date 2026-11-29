@@ -124,7 +124,7 @@ class FreeplaneImporter extends Importer {
   private buildMindmap(rootNode: Element, mapName: string): Mindmap {
     const mindmap = new Mindmap(mapName);
     mindmap.setTheme('prism');
-    mindmap.setLayout('mindmap');
+    mindmap.setLayout('tree');
 
     const centralTopic = mindmap.createNode('CentralTopic', this.ids.next());
     this.mapNodeId(rootNode, centralTopic);

@@ -75,9 +75,18 @@ class DragTopic {
 
     // Position the drag shadow based on layout orientation
     // Get orientation from LayoutManager to ensure we use current layout
-    // Position topic horizontally on left/right side, centered vertically
-    const cx = x - (sideOf(x) === 1 ? 0 : size.width);
-    const cy = Math.ceil(y - size.height / 2);
+    const orientation = this._layoutManager.getOrientation();
+
+    let cx: number;
+    let cy: number;
+    if (orientation === 'vertical') {
+      cx = x - size.width / 2;
+      cy = y - size.height / 2;
+    } else {
+      // Mindmap layout: handle left/right positioning, center vertically
+      cx = x - (sideOf(x) === 1 ? 0 : size.width);
+      cy = Math.ceil(y - size.height / 2);
+    }
 
     this._elem2d.setPosition(cx, cy);
 

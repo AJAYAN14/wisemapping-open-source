@@ -19,6 +19,7 @@ import { Group } from '@wisemapping/web2d';
 import { $assert } from './util/assert';
 
 import Topic from './Topic';
+import TopicConfig from './TopicConfig';
 import Shape from './util/Shape';
 import type Canvas from './Canvas';
 import type PositionType from './PositionType';
@@ -81,11 +82,29 @@ class MainTopic extends Topic {
   }
 
   workoutIncomingConnectionPoint(sourcePosition: PositionType): PositionType {
+    if (this.getOrientation() === 'vertical') {
+      const pos = this.getPosition();
+      const size = this.getSize();
+      return {
+        x: pos.x,
+        y: pos.y + size.height / 2 + TopicConfig.CONNECTOR_OUTWARD_OFFSET,
+      };
+    }
+
     return Shape.workoutIncomingConnectionPoint(this, sourcePosition);
   }
 
   workoutOutgoingConnectionPoint(targetPosition: PositionType): PositionType {
     $assert(targetPosition, 'targetPoint can not be null');
+
+    if (this.getOrientation() === 'vertical') {
+      const pos = this.getPosition();
+      const size = this.getSize();
+      return {
+        x: pos.x,
+        y: pos.y - size.height / 2,
+      };
+    }
 
     const pos = this.getPosition();
     const isAtRight = Shape.isAtRight(targetPosition, pos);

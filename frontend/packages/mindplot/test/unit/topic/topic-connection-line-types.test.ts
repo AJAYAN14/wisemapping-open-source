@@ -114,6 +114,24 @@ describe('TopicConnection line types', () => {
     expect(Math.abs(middleCoord!)).toBeGreaterThan(centralWidth / 2);
   });
 
+  it('centers vertical POLYLINE_CURVED bends in the gap below the central topic box', async () => {
+    const harness = await open(LineType.POLYLINE_CURVED, 'tree');
+    const central = harness.topic(0);
+    const child = harness.topic(1);
+    const centralHeight = central.getSize().height;
+    child.setPosition({ x: central.getPosition().x + 80, y: central.getPosition().y + 120 });
+
+    const conn = connectionOf(harness, 1);
+    const middleCoord = (
+      conn.getLine() as unknown as { getMiddleCoord: () => number | undefined }
+    ).getMiddleCoord();
+    const edgeY = central.getPosition().y + centralHeight / 2;
+    const childIncomingY = child.workoutOutgoingConnectionPoint(central.getPosition()).y;
+
+    expect(middleCoord).toBeCloseTo(edgeY + (childIncomingY - edgeY) * 0.5, 5);
+    expect(middleCoord!).toBeGreaterThan(edgeY);
+  });
+
   it('curves a tree connection straight down, or as an organic S on the organic style', async () => {
     const plain = await open(LineType.THICK_CURVED, 'tree');
     const [src, dest] = (connectionOf(plain, 2).getLine() as CurvedLine).getControlPoints();

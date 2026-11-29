@@ -47,6 +47,12 @@
       "value": "思维导图已重命名"
     }
   ],
+  "appbar.tooltip-change-layout": [
+    {
+      "type": 0,
+      "value": "切换导图布局"
+    }
+  ],
   "appbar.tooltip-export": [
     {
       "type": 0,
@@ -371,6 +377,36 @@
     {
       "type": 0,
       "value": "上一个匹配"
+    }
+  ],
+  "layout-selector.title": [
+    {
+      "type": 0,
+      "value": "导图布局"
+    }
+  ],
+  "layout.mindmap.description": [
+    {
+      "type": 0,
+      "value": "以中心主题向左右两侧对称发散，适合头脑风暴。"
+    }
+  ],
+  "layout.mindmap.name": [
+    {
+      "type": 0,
+      "value": "思维导图（左右平衡）"
+    }
+  ],
+  "layout.tree.description": [
+    {
+      "type": 0,
+      "value": "自上而下逐层展开，适合按常规阅读顺序梳理结构。"
+    }
+  ],
+  "layout.tree.name": [
+    {
+      "type": 0,
+      "value": "组织架构图（从上往下）"
     }
   ],
   "link.help_text": [

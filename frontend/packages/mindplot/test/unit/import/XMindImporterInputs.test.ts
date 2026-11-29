@@ -115,8 +115,8 @@ describe('XMindImporter layout', () => {
   it.each([
     ['org.xmind.ui.org-chart.down', 'tree'],
     ['org.xmind.ui.logic.right', 'tree'],
-    ['org.xmind.ui.map.clockwise', 'mindmap'],
-    ['org.xmind.ui.spreadsheet', 'mindmap'],
+    ['org.xmind.ui.map.clockwise', 'tree'],
+    ['org.xmind.ui.spreadsheet', 'tree'],
   ])('maps the structure %s of the root topic to the %s layout', async (structure, layout) => {
     const mindmap = await importMap(JSON.stringify(sheet({ structureClass: structure })));
     expect(mindmap.getLayout()).toBe(layout);

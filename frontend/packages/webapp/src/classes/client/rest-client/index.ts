@@ -428,6 +428,7 @@ export default class RestClient implements Client {
   createMap(model: BasicMapInfo): Promise<number> {
     const handler = (success: (mapId: number) => void, reject: (error: ErrorInfo) => void) => {
       const theme = 'prism';
+      const layout = 'tree';
       const folderIdParam =
         model.folderId !== undefined && model.folderId !== null
           ? `&folderId=${encodeURIComponent(String(model.folderId))}`
@@ -437,7 +438,7 @@ export default class RestClient implements Client {
         .post(
           `${this.baseUrl}/api/restful/maps?title=${encodeURIComponent(
             model.title,
-          )}&description=${encodeURIComponent(model.description ? model.description : '')}&theme=${encodeURIComponent(theme)}${folderIdParam}`,
+          )}&description=${encodeURIComponent(model.description ? model.description : '')}&theme=${encodeURIComponent(theme)}&layout=${encodeURIComponent(layout)}${folderIdParam}`,
           undefined,
           { headers: { 'Content-Type': 'application/json' } },
         )

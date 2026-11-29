@@ -31,6 +31,7 @@ import { legacyIconEmoji } from '../import/support/LegacyIconMap';
 import {
   isFontStyleType,
   isFontWeightType,
+  isLayoutType,
   isLineType,
   isStrokeStyle,
   isThemeType,
@@ -375,8 +376,16 @@ class XMLSerializerTango implements XMLMindmapSerializer {
       mindmap.setTheme('prism');
     }
 
-    // Always enforce standard horizontal mindmap layout (tree layout has been removed).
-    mindmap.setLayout('mindmap');
+    // Load layout attribute, defaulting to mindmap for legacy maps without explicit layout
+    const layoutAttr = rootElem.getAttribute('layout');
+    if (layoutAttr && isLayoutType(layoutAttr)) {
+      mindmap.setLayout(layoutAttr);
+    } else {
+      if (layoutAttr) {
+        console.warn(`Unknown layout '${layoutAttr}', falling back to 'mindmap'.`);
+      }
+      mindmap.setLayout('mindmap');
+    }
 
     // Load canvas style attributes
     this._loadCanvasStyle(rootElem, mindmap);

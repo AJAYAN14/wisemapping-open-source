@@ -36,6 +36,15 @@ class CentralTopic extends Topic {
   }
 
   workoutIncomingConnectionPoint(_sourcePosition: PositionType): PositionType {
+    if (this.getOrientation() === 'vertical') {
+      const pos = this.getPosition();
+      const size = this.getSize();
+      return {
+        x: pos.x,
+        y: pos.y + size.height / 2,
+      };
+    }
+
     // Mindmap layout: center of the topic
     return this.getPosition();
   }

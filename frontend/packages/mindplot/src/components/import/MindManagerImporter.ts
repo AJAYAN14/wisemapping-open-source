@@ -229,7 +229,7 @@ class MindManagerImporter extends Importer {
   private buildMindmap(rootTopic: MindManagerTopic, nameMap: string, doc: Document): Mindmap {
     const mindmap = new Mindmap(nameMap);
     mindmap.setTheme('prism');
-    mindmap.setLayout('mindmap');
+    mindmap.setLayout('tree');
 
     const centralTopic = mindmap.createNode('CentralTopic', this.ids.next());
     this.mapTopicId(rootTopic, centralTopic);
@@ -270,7 +270,7 @@ class MindManagerImporter extends Importer {
         sideIndex = clockwise ? left - 1 - leftIndex : leftIndex;
         leftIndex++;
       }
-      const order = atLeft[index] ? 2 * sideIndex + 1 : 2 * sideIndex;
+      const order = index;
       centralTopic.append(
         this.convertTopic(mindmap, topic, order, sideIndex, atLeft[index] ? -1 : 1),
       );

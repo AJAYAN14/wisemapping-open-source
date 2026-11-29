@@ -79,6 +79,7 @@ const HIDDEN_WHEN_LOCKED: ReadonlySet<ActionType> = new Set<ActionType>([
   'edition-toolbar',
   'redo-changes',
   'undo-changes',
+  'layout',
 ]);
 
 interface CapabilitySupport {
@@ -150,6 +151,11 @@ const ActionConfigByRenderMode: Record<ActionType, CapabilitySupport> = {
   'outline-view': {
     desktop: {
       hidden: ['showcase'],
+    },
+  },
+  layout: {
+    desktop: {
+      hidden: ['viewonly-public', 'viewonly-private', 'edition-viewer', 'showcase'],
     },
   },
 };

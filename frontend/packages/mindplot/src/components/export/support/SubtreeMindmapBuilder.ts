@@ -32,6 +32,7 @@ import type NodeModel from '../../model/NodeModel';
 export const extractSubtreeMindmap = (sourceMindmap: Mindmap, rootTopic: INodeModel): Mindmap => {
   const subtreeMap = new Mindmap(sourceMindmap.getId(), sourceMindmap.getVersion());
   subtreeMap.setTheme(sourceMindmap.getTheme());
+  subtreeMap.setLayout(sourceMindmap.getLayout());
   subtreeMap.setDescription(sourceMindmap.getDescription());
   const canvasStyle = sourceMindmap.getCanvasStyle();
   if (canvasStyle) {

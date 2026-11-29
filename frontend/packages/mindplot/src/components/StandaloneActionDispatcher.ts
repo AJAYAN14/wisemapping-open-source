@@ -29,6 +29,8 @@ import GenericFunctionCommand from './commands/GenericFunctionCommand';
 import GenericRelationshipFunctionCommand from './commands/GenericRelationshipFunctionCommand';
 import MoveControlPointCommand from './commands/MoveControlPointCommand';
 import ChangeFeatureToTopicCommand from './commands/ChangeFeatureToTopicCommand';
+import ChangeLayoutCommand from './commands/ChangeLayoutCommand';
+import type { LayoutType } from './layout/LayoutType';
 import type CommandContext from './CommandContext';
 import type { FeatureAttributes } from './model/FeatureModel';
 import type NodeModel from './model/NodeModel';
@@ -389,6 +391,11 @@ class StandaloneActionDispatcher extends ActionDispatcher implements ActionDispa
       topicsIds,
       TOGGLE,
     );
+    this.execute(command);
+  }
+
+  changeLayout(layout: LayoutType): void {
+    const command = new ChangeLayoutCommand(layout);
     this.execute(command);
   }
 

@@ -61,13 +61,13 @@ describe('map attributes validation (BL-06)', () => {
     expect(mindmap.getCanvasStyle()).toBeUndefined();
   });
 
-  test('keeps known values and maps dark-prism to prism and legacy tree to mindmap', () => {
+  test('keeps known values and maps dark-prism to prism while preserving tree layout', () => {
     const mindmap = load(
       '<map version="tango" theme="dark-prism" layout="tree" backgroundPattern="grid">' +
         '<topic central="true" id="1" text="c"/></map>',
     );
     expect(mindmap.getTheme()).toBe('prism');
-    expect(mindmap.getLayout()).toBe('mindmap');
+    expect(mindmap.getLayout()).toBe('tree');
     expect(mindmap.getCanvasStyle()).toBeUndefined();
   });
 

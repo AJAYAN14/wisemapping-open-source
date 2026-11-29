@@ -56,7 +56,7 @@ class Mindmap extends IMindmap {
     this._theme = 'prism'; // Default theme
     this._version = version;
     this._id = id;
-    this._layout = 'mindmap'; // Default layout
+    this._layout = 'tree'; // Default layout
   }
 
   getTheme(): ThemeType {
@@ -79,8 +79,8 @@ class Mindmap extends IMindmap {
     return this._layout;
   }
 
-  setLayout(_layout: LayoutType): void {
-    this._layout = 'mindmap';
+  setLayout(layout: LayoutType): void {
+    this._layout = layout;
   }
 
   /** */

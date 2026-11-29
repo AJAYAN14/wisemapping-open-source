@@ -16,7 +16,14 @@
  *   limitations under the License.
  */
 
-import { Designer, Topic, Relationship, StrokeStyle, TopicImageValue } from '@wisemapping/mindplot';
+import {
+  Designer,
+  Topic,
+  Relationship,
+  StrokeStyle,
+  TopicImageValue,
+  LayoutType,
+} from '@wisemapping/mindplot';
 import NodeProperty from '../node-property';
 import { SwitchValueDirection, fontSizes, getPreviousValue, getNextValue } from '../value-stepper';
 
@@ -40,6 +47,7 @@ class NodePropertyBuilder {
   private noteModel: NodeProperty<string | undefined> | undefined;
   private linkModel: NodeProperty<string> | undefined;
   private topicImageModel: NodeProperty<TopicImageValue | undefined> | undefined;
+  private layoutModel: NodeProperty<LayoutType> | undefined;
 
   constructor(designer: Designer) {
     this.designer = designer;
@@ -237,6 +245,16 @@ class NodePropertyBuilder {
         setValue: (value: boolean) => this.designer.changeRelationshipStartArrow(value),
       };
     return this.relationshipStartArrowModel;
+  }
+
+  getLayoutModel(): NodeProperty<LayoutType> {
+    if (!this.layoutModel) {
+      this.layoutModel = {
+        getValue: () => this.designer.getLayout(),
+        setValue: (layout: LayoutType) => this.designer.changeLayout(layout),
+      };
+    }
+    return this.layoutModel;
   }
 }
 export default NodePropertyBuilder;

@@ -33,6 +33,7 @@ import ArcLine from './model/ArcLine';
 import BaseConnectionLine, { LineType } from './BaseConnectionLine';
 import type Canvas from './Canvas';
 import { sideOf } from './util/side';
+import type { OrientationType } from './layout/LayoutType';
 
 export { LineType };
 
@@ -106,6 +107,35 @@ class TopicConnection extends BaseConnectionLine {
     // although it may be slightly inclined.
     if (isWithinStraightTolerance(parentPos.x, parentPos.y, childPos.x, childPos.y, orientation)) {
       return defaultControlPoints(parentPos, childPos);
+    }
+
+    if (orientation === 'vertical') {
+      const deltaY = (childPos.y - parentPos.y) / 3;
+
+      if (this.getLineType() === LineType.THICK_CURVED_ORGANIC) {
+        const deltaX = (childPos.x - parentPos.x) / 2;
+        const seed = Math.abs(childPos.x + childPos.y + parentPos.x + parentPos.y);
+        const random1 = (Math.sin(seed * 0.1) + 1) / 2;
+        const random2 = (Math.sin(seed * 0.15 + 1) + 1) / 2;
+        const curveIntensity = 1.2 + random1 * 0.6;
+        const asymmetry = (random2 - 0.5) * 0.4;
+
+        return [
+          {
+            x: -deltaX * 1.3 + asymmetry * 0.3,
+            y: deltaY * curveIntensity + asymmetry * 0.5,
+          },
+          {
+            x: deltaX * 0.8 - asymmetry * 0.3,
+            y: deltaY * 0.4 * curveIntensity - asymmetry * 0.5,
+          },
+        ];
+      }
+
+      return [
+        { x: 0, y: deltaY },
+        { x: 0, y: -deltaY },
+      ];
     }
 
     // Mindmap layout: horizontal connections
@@ -241,10 +271,17 @@ class TopicConnection extends BaseConnectionLine {
     parentPosition: PositionType,
     parentConnectionPos: PositionType,
     childConnectionPos: PositionType,
-    orientation: 'horizontal',
+    orientation: OrientationType,
   ): number | undefined {
-    if (!this._parentTopic.isCentralTopic() || orientation !== 'horizontal') {
+    if (!this._parentTopic.isCentralTopic()) {
       return undefined;
+    }
+    if (orientation === 'vertical') {
+      const parentEdgeY = parentPosition.y + this._parentTopic.getSize().height / 2;
+      if (childConnectionPos.y - parentEdgeY <= 0) {
+        return undefined;
+      }
+      return parentEdgeY + (childConnectionPos.y - parentEdgeY) * 0.5;
     }
     const sign = childConnectionPos.x >= parentConnectionPos.x ? 1 : -1;
     const parentEdgeX = parentPosition.x + sign * (this._parentTopic.getSize().width / 2);
@@ -264,21 +301,28 @@ class TopicConnection extends BaseConnectionLine {
       return;
     }
 
-    // Mindmap layout: connector on left or right side
+    const orientation = parentTopic.getOrientation();
+
     let y: number;
     let x: number;
-    if (parentTopic.getShapeType() === 'line') {
+    if (orientation === 'vertical') {
+      x = parentTopicSize.width / 2 - offset;
       y = parentTopicSize.height;
     } else {
-      y = parentTopicSize.height / 2;
-    }
-    y -= offset;
+      // Mindmap layout: connector on left or right side
+      if (parentTopic.getShapeType() === 'line') {
+        y = parentTopicSize.height;
+      } else {
+        y = parentTopicSize.height / 2;
+      }
+      y -= offset;
 
-    // A parent at x === 0 lays its children out on the right, so the connector goes there too.
-    if (sideOf(parentPosition.x) > 0) {
-      x = parentTopicSize.width;
-    } else {
-      x = -TopicConfig.CONNECTOR_WIDTH;
+      // A parent at x === 0 lays its children out on the right, so the connector goes there too.
+      if (sideOf(parentPosition.x) > 0) {
+        x = parentTopicSize.width;
+      } else {
+        x = -TopicConfig.CONNECTOR_WIDTH;
+      }
     }
     connector.setPosition(x, y);
   }

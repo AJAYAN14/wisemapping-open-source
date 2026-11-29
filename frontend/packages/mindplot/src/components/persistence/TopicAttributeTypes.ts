@@ -24,6 +24,8 @@ import type { TopicShapeType } from '../model/INodeModel';
 import { TOPIC_SHAPE_TYPES } from '../model/INodeModel';
 import type ThemeType from '../model/ThemeType';
 import { THEME_TYPES } from '../model/ThemeType';
+import type { LayoutType } from '../layout/LayoutType';
+import { LAYOUT_TYPES } from '../layout/LayoutType';
 import { StrokeStyle } from '../model/RelationshipModel';
 
 // Type guards for the attributes read from the map XML, which can hold any value. Each union is
@@ -41,6 +43,8 @@ export const isTopicShapeType = (value: string): value is TopicShapeType =>
   isOneOf(TOPIC_SHAPE_TYPES, value);
 
 export const isThemeType = (value: string): value is ThemeType => isOneOf(THEME_TYPES, value);
+
+export const isLayoutType = (value: string): value is LayoutType => isOneOf(LAYOUT_TYPES, value);
 
 export const isStrokeStyle = (value: string): value is StrokeStyle =>
   isOneOf(Object.values(StrokeStyle), value);

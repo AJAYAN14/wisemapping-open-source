@@ -67,9 +67,9 @@ describe.each(['tango', 'pela'])('%s map attributes', (version) => {
     expect(loadMap(version, 'theme="robot"').getTheme()).toBe('prism');
   });
 
-  test('an unknown or removed layout falls back to mindmap', () => {
+  test('known layout loads and an unknown layout falls back to mindmap', () => {
     expect(loadMap(version, 'layout="spiral"').getLayout()).toBe('mindmap');
-    expect(loadMap(version, 'layout="tree"').getLayout()).toBe('mindmap');
+    expect(loadMap(version, 'layout="tree"').getLayout()).toBe('tree');
   });
 
   test('legacy background pattern attributes are ignored', () => {

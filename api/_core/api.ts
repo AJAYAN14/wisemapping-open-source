@@ -513,7 +513,7 @@ export function createApiHandler(
           const folderId = rawFolderId ? parsePositiveInt(rawFolderId, 'folderId') : null;
           const folderPath = url.searchParams.get('folderPath')?.trim() || '';
           const overwrite = url.searchParams.get('overwrite') === 'true';
-          const layout = url.searchParams.get('layout')?.trim() || 'mindmap';
+          const layout = url.searchParams.get('layout')?.trim() || 'tree';
 
           const rawBody = await readTextBody(req);
           let xml: string;

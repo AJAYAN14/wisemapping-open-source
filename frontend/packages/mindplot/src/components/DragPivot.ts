@@ -98,10 +98,18 @@ class DragPivot implements CanvasElement {
     const targetPosition = targetTopic!.getPosition();
     const line = this._getConnectionLine();
 
-    // Connect from left or right side
+    // Update Line position based on orientation
     const orientation = targetTopic!.getOrientation();
-    const isAtRight = Shape.isAtRight(targetPosition, position);
-    const pivotPoint = Shape.calculateRectConnectionPoint(position, size, isAtRight);
+    let pivotPoint: PositionType;
+    if (orientation === 'vertical') {
+      pivotPoint = {
+        x: position.x,
+        y: position.y - size.height / 2,
+      };
+    } else {
+      const isAtRight = Shape.isAtRight(targetPosition, position);
+      pivotPoint = Shape.calculateRectConnectionPoint(position, size, isAtRight);
+    }
 
     line?.setFrom(pivotPoint.x, pivotPoint.y);
 
@@ -115,7 +123,7 @@ class DragPivot implements CanvasElement {
     const targetPoint = targetTopic!.workoutIncomingConnectionPoint(pivotPoint);
     line?.setTo(targetPoint.x, targetPoint.y);
 
-    // Set control points based on horizontal orientation
+    // Set control points based on orientation
     if (line) {
       // Ends at (almost) the same height, as TopicConnection draws it: control points on the
       // chord, so the line is straight.
@@ -131,6 +139,10 @@ class DragPivot implements CanvasElement {
         const [src, dest] = defaultControlPoints(pivotPoint, targetPoint);
         line.setSrcControlPoint(new Point(src.x, src.y));
         line.setDestControlPoint(new Point(dest.x, dest.y));
+      } else if (orientation === 'vertical') {
+        const deltaY = (targetPoint.y - pivotPoint.y) / 3;
+        line.setSrcControlPoint(new Point(0, deltaY));
+        line.setDestControlPoint(new Point(0, -deltaY));
       } else {
         const deltaX = (targetPoint.x - pivotPoint.x) / 3;
         line.setSrcControlPoint(new Point(deltaX, 0));

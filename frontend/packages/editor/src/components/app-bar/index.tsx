@@ -35,6 +35,7 @@ import MaterialToolbar from '@mui/material/Toolbar';
 import MaterialAppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
 import Divider from '@mui/material/Divider';
+import Dialog from '@mui/material/Dialog';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Menu from '@mui/material/Menu';
@@ -56,6 +57,7 @@ import ArrowBackIosNewRoundedIcon from '@mui/icons-material/ArrowBackIosNewRound
 import MoreVertRoundedIcon from '@mui/icons-material/MoreVertRounded';
 import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
+import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
 import UndoAndRedo from '../action-widget/button/undo-and-redo';
 import LogoTextBlackSvg from '../../../images/logo-text-black.svg';
 import LogoTextOrangeSvg from '../../../images/logo-text-orange.svg';
@@ -75,6 +77,8 @@ import {
   applePressMixin,
 } from '../../theme/appleDesign';
 import { buildDeleteSelectionConfig, buildEditorPanelConfig } from '../editor-toolbar/configBuilder';
+import NodePropertyBuilder from '../../classes/model/node-property-builder';
+import LayoutSelector from '../action-widget/pane/layout-selector';
 import { useSelection } from '../../hooks/useSelection';
 import type { UploadTopicImageFn } from '../../hooks/useEditor';
 import debounce from 'lodash/debounce';
@@ -102,6 +106,7 @@ const AppBar = ({
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [currentTitle, setCurrentTitle] = useState<string>(() => mapInfo.getTitle());
   const [overflowAnchor, setOverflowAnchor] = useState<HTMLElement | null>(null);
+  const [layoutDialogOpen, setLayoutDialogOpen] = useState<boolean>(false);
   const findInMap = useFindInMapState(model);
   const canRename = !capability.isHidden('rename');
 
@@ -529,6 +534,27 @@ const AppBar = ({
     undefined,
     buildFindInMapConfig(model, intl, findInMap),
     buildOutlineViewConfig(model, capability, intl),
+    {
+      icon: <AccountTreeOutlinedIcon />,
+      tooltip: intl.formatMessage({
+        id: 'appbar.tooltip-change-layout',
+        defaultMessage: '切换导图布局',
+      }),
+      options: [
+        {
+          render: (closeModal) => {
+            const designer = model?.getDesigner();
+            if (!designer) {
+              return <div />;
+            }
+            const builder = new NodePropertyBuilder(designer);
+            return <LayoutSelector closeModal={closeModal} layoutModel={builder.getLayoutModel()} />;
+          },
+        },
+      ],
+      visible: !isCompactBar && !capability.isHidden('layout'),
+      disabled: () => !isMapLoaded,
+    },
     ...(!isCompactBar ? [undefined] : []),
     {
       icon: <IosShareRoundedIcon />,
@@ -686,6 +712,25 @@ const AppBar = ({
                   {intl.formatMessage({
                     id: 'appbar.tooltip-starred',
                     defaultMessage: 'Starred',
+                  })}
+                </ListItemText>
+              </MenuItem>
+            )}
+            {!capability.isHidden('layout') && (
+              <MenuItem
+                disabled={!isMapLoaded}
+                onClick={() => {
+                  setOverflowAnchor(null);
+                  setLayoutDialogOpen(true);
+                }}
+              >
+                <ListItemIcon>
+                  <AccountTreeOutlinedIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText>
+                  {intl.formatMessage({
+                    id: 'appbar.tooltip-change-layout',
+                    defaultMessage: '切换导图布局',
                   })}
                 </ListItemText>
               </MenuItem>
@@ -873,6 +918,27 @@ const AppBar = ({
           ))}
         </MaterialToolbar>
       </MaterialAppBar>
+      {layoutDialogOpen && model?.getDesigner() && (
+        <Dialog
+          open={layoutDialogOpen}
+          onClose={() => setLayoutDialogOpen(false)}
+          slotProps={{
+            paper: {
+              sx: {
+                backgroundColor: 'transparent',
+                backgroundImage: 'none',
+                boxShadow: 'none',
+                overflow: 'visible',
+              },
+            },
+          }}
+        >
+          <LayoutSelector
+            closeModal={() => setLayoutDialogOpen(false)}
+            layoutModel={new NodePropertyBuilder(model.getDesigner()).getLayoutModel()}
+          />
+        </Dialog>
+      )}
     </>
   );
 };

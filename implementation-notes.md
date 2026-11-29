@@ -6,6 +6,16 @@
 
 ---
 
+## Latest Fixes (Tree Layout & Top-to-Bottom Default)
+
+- **Restored Vertical `tree` Layout Alongside Horizontal `mindmap` (`mindplot`, `editor`, `webapp`, `api`)**:
+  - Restored `TreeLayout`, `TreeSorter`, `ChangeLayoutCommand`, `OriginalLayout.migrateFromLayout`, `LayoutManager` dual-layout switching (`'mindmap' | 'tree'`), and `'vertical'` orientation branches in `CentralTopic`, `MainTopic`, `TopicConnection`, `ShrinkConnector`, `DragPivot`, `DragConnector`, `DragTopic`, `HTMLTopicSelected`, `DesignerKeyboard`, `Designer`, `ActionDispatcher`, and `StandaloneActionDispatcher`.
+  - Adapted post-removal features for `'vertical'` orientation: added vertical gap midpoint calculation in `TopicConnection._computeRoundedElbowMiddle` for `RoundedPolyLine` (`POLYLINE_CURVED`), offset mobile `_moreActionsButton` (`···`) above the top-left corner of non-central topics in `HTMLTopicSelected` so it does not cover parent connectors, and copied `sourceMindmap.getLayout()` in `SubtreeMindmapBuilder.extractSubtreeMindmap`.
+  - Set `'tree'` (top-to-bottom) as the default layout for new maps (`Mindmap`, `RestClient.createMap`, `MockClient`, `api/_core/api.ts`, `api/_core/lib/validators.ts`) and all imported maps (`XMindImporter`, `FreeplaneImporter`, `MindManagerImporter` with sequential `index` orders), while `XMLSerializerTango` preserves `'tree'` when saved and falls back to `'mindmap'` for legacy maps without an explicit `layout` attribute.
+  - Added Apple-styled `LayoutSelector` (`layout-selector/index.tsx`), `NodePropertyBuilder.getLayoutModel()`, `'layout'` `ActionType`/`Capability`, `AppBar` desktop popover & compact overflow dialog trigger, and compiled `zh`/`zh-CN` i18n messages.
+
+---
+
 ## Latest Fixes (v6.1.4)
 
 - **Custom Mindmap & Topic Context Menu (`Designer.ts`, `Topic.ts`, `HTMLTopicSelected.ts`, `mindmap-context-menu/index.tsx`, `topicImageClipboard.ts`, `topic-image-lightbox/index.tsx`)**:

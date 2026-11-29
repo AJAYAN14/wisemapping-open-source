@@ -24,6 +24,7 @@ import { $msg } from './Messages';
 import type { LayoutEventPayloads } from './layout/LayoutEventBus';
 import type { LayoutEventBusType } from './LayoutEventBusType';
 import type NodeModel from './model/NodeModel';
+import type { OrientationType } from './layout/LayoutType';
 
 /**
  * Stacking layer for the canvas affordances appended straight to the container
@@ -150,6 +151,8 @@ type OverlayGeometry = {
   topicBottom: number;
   topicCenterX: number;
   topicCenterY: number;
+  orientation: OrientationType;
+  isVertical: boolean;
   isOnLeft: boolean;
 };
 
@@ -523,6 +526,8 @@ class HTMLTopicSelected {
       return undefined;
     }
 
+    const orientation = topic.getOrientation();
+    const isVertical = orientation === 'vertical';
     const isOnLeft = this.isTopicOnLeftSide();
 
     // Use ScreenManager's getContainerPosition for consistency
@@ -553,6 +558,8 @@ class HTMLTopicSelected {
       topicBottom: top + height,
       topicCenterX: left + width / 2,
       topicCenterY: top + height / 2,
+      orientation,
+      isVertical,
       isOnLeft,
     };
   }
@@ -956,7 +963,13 @@ class HTMLTopicSelected {
 
     if (!this._rightPlus) {
       const rightPlus = this.createActionPill(() => {
-        this._createChild();
+        const isVertical =
+          this.withTopic((topic) => topic.getOrientation() === 'vertical') ?? false;
+        if (isVertical) {
+          this._createSibling();
+        } else {
+          this._createChild();
+        }
       });
       pillsContainer.appendChild(rightPlus);
       this._rightPlus = rightPlus;
@@ -966,7 +979,13 @@ class HTMLTopicSelected {
 
     if (!this._bottomPlus) {
       const bottomPlus = this.createActionPill(() => {
-        this._createSibling();
+        const isVertical =
+          this.withTopic((topic) => topic.getOrientation() === 'vertical') ?? false;
+        if (isVertical) {
+          this._createChild();
+        } else {
+          this._createSibling();
+        }
       });
       pillsContainer.appendChild(bottomPlus);
       this._bottomPlus = bottomPlus;
@@ -1135,12 +1154,20 @@ class HTMLTopicSelected {
       return;
     }
 
+    const isCentral = this.withTopic((topic) => topic.isCentralTopic()) ?? false;
     const buttonScale = this.getPillScale(visualScale, true);
     const scalePrefix = buttonScale === 1 ? '' : `scale(${buttonScale}) `;
     this._moreActionsButton.style.setProperty('--wise-pill-scale', String(buttonScale));
-    this._moreActionsButton.style.left = `${geometry.topicCenterX}px`;
-    this._moreActionsButton.style.top = `${geometry.topicTop - 10 * buttonScale}px`;
-    this._moreActionsButton.style.transform = `${scalePrefix}translate(-50%, -100%)`;
+    if (geometry.isVertical && !isCentral) {
+      // Offset above top-left corner so the pill never overlaps the incoming parent connector
+      this._moreActionsButton.style.left = `${geometry.topicLeft}px`;
+      this._moreActionsButton.style.top = `${geometry.topicTop - 10 * buttonScale}px`;
+      this._moreActionsButton.style.transform = `${scalePrefix}translate(0, -100%)`;
+    } else {
+      this._moreActionsButton.style.left = `${geometry.topicCenterX}px`;
+      this._moreActionsButton.style.top = `${geometry.topicTop - 10 * buttonScale}px`;
+      this._moreActionsButton.style.transform = `${scalePrefix}translate(-50%, -100%)`;
+    }
     this._moreActionsButton.style.display = 'inline-flex';
     this._moreActionsButton.style.pointerEvents = 'auto';
   }
@@ -1149,6 +1176,7 @@ class HTMLTopicSelected {
    * Update tooltips and pill content based on orientation
    */
   private updatePlusButtonTooltips(): void {
+    const isVertical = this.withTopic((topic) => topic.getOrientation() === 'vertical') ?? false;
     const isTouch = isTouchOrMobileDevice();
 
     const syncPillContent = (
@@ -1174,8 +1202,18 @@ class HTMLTopicSelected {
       pill.style.minHeight = isTouch ? '36px' : '26px';
     };
 
-    syncPillContent(this._rightPlus, $msg('PLUS_TOOLTIP_CREATE_CHILD'), '子主题', 'Tab');
-    syncPillContent(this._bottomPlus, $msg('PLUS_TOOLTIP_CREATE_SIBLING'), '同级', '↵');
+    syncPillContent(
+      this._rightPlus,
+      isVertical ? $msg('PLUS_TOOLTIP_CREATE_SIBLING') : $msg('PLUS_TOOLTIP_CREATE_CHILD'),
+      isVertical ? '同级' : '子主题',
+      isVertical ? '↵' : 'Tab',
+    );
+    syncPillContent(
+      this._bottomPlus,
+      isVertical ? $msg('PLUS_TOOLTIP_CREATE_CHILD') : $msg('PLUS_TOOLTIP_CREATE_SIBLING'),
+      isVertical ? '子主题' : '同级',
+      isVertical ? 'Tab' : '↵',
+    );
   }
 
   private updatePlusButtons(
@@ -1191,7 +1229,7 @@ class HTMLTopicSelected {
 
     if (this._rightPlus) {
       this._rightPlus.style.setProperty('--wise-pill-scale', String(pillScale));
-      if (geometry.isOnLeft) {
+      if (!geometry.isVertical && geometry.isOnLeft) {
         this._rightPlus.style.left = `${geometry.topicLeft - rightPillDistance}px`;
         this._rightPlus.style.right = 'auto';
         this._rightPlus.style.transform = `${scalePrefix}translate(-100%, -50%)`;
@@ -1203,7 +1241,7 @@ class HTMLTopicSelected {
         this._rightPlus.style.flexDirection = 'row';
       }
       this._rightPlus.style.top = `${geometry.topicCenterY}px`;
-      const shouldDisplay = !hasChildren;
+      const shouldDisplay = geometry.isVertical ? !isCentral : !hasChildren;
 
       if (shouldDisplay) {
         this._rightPlus.style.display = 'inline-flex';
@@ -1220,7 +1258,7 @@ class HTMLTopicSelected {
       this._bottomPlus.style.top = `${geometry.topicBottom + bottomPillDistance}px`;
       this._bottomPlus.style.transform = `${scalePrefix}translate(-50%, 0)`;
       this._bottomPlus.style.flexDirection = 'row';
-      const shouldDisplay = !isCentral;
+      const shouldDisplay = geometry.isVertical ? !hasChildren : !isCentral;
 
       if (shouldDisplay) {
         this._bottomPlus.style.display = 'inline-flex';

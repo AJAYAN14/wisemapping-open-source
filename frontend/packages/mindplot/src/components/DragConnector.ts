@@ -32,7 +32,7 @@ type Candidate = { topic: Topic; index: number; border: number };
  * nor in a collapsed branch. Each list is sorted by one border, the one the reach test measures
  * from: the right one (topics left of the mouse), the left one (right of it).
  */
-type DragCandidates = { right: Candidate[]; left: Candidate[] };
+type DragCandidates = { right: Candidate[]; left: Candidate[]; top: Candidate[] };
 
 /** Index of the first candidate whose border is at least `value` (the list is sorted by it). */
 const lowerBound = (list: Candidate[], value: number): number => {
@@ -88,19 +88,30 @@ class DragConnector {
   }
 
   private _searchConnectionCandidates(dragTopic: DragTopic): Topic[] {
+    const draggedNode = dragTopic.getDraggedTopic();
+    const orientation = draggedNode.getOrientation();
     const sPos = dragTopic.getPosition();
 
-    // Filter by horizontal position (X axis):
-    //  * The node is out of the x scope
-    //  * The x distance greater than the tolerated distance
-    // Not Math.sign: at x === 0 it zeroed the distance and left no candidates.
-    const side = sideOf(sPos.x);
-    const inReach = (topic: Topic) => {
-      const tpos = topic.getPosition();
-      const txborder = tpos.x + (topic.getSize().width / 2) * side;
-      const distance = (sPos.x - txborder) * side;
-      return distance > 0 && distance < DragConnector.MAX_VERTICAL_CONNECTION_TOLERANCE;
-    };
+    let inReach: (topic: Topic) => boolean;
+    if (orientation === 'vertical') {
+      // Tree layout: filter by vertical position (Y axis) — only topics above the dragged topic
+      inReach = (topic: Topic) => {
+        const tpos = topic.getPosition();
+        const tborder = tpos.y - topic.getSize().height / 2;
+        const distance = sPos.y - tborder;
+        return distance > 0 && distance < DragConnector.MAX_VERTICAL_CONNECTION_TOLERANCE;
+      };
+    } else {
+      // Mindmap layout: filter by horizontal position (X axis).
+      // Not Math.sign: at x === 0 it zeroed the distance and left no candidates.
+      const side = sideOf(sPos.x);
+      inReach = (topic: Topic) => {
+        const tpos = topic.getPosition();
+        const txborder = tpos.x + (topic.getSize().width / 2) * side;
+        const distance = (sPos.x - txborder) * side;
+        return distance > 0 && distance < DragConnector.MAX_VERTICAL_CONNECTION_TOLERANCE;
+      };
+    }
 
     // Only the topics whose border is within reach of the mouse along the axis are looked at:
     // they are found in the list sorted by that border, read once per drag.
@@ -108,7 +119,10 @@ class DragConnector {
     let list: Candidate[];
     let from: number;
     let to: number;
-    if (sideOf(sPos.x) > 0) {
+    if (orientation === 'vertical') {
+      list = candidates.top;
+      [from, to] = [sPos.y - DragConnector.MAX_VERTICAL_CONNECTION_TOLERANCE, sPos.y];
+    } else if (sideOf(sPos.x) > 0) {
       list = candidates.right;
       [from, to] = [sPos.x - DragConnector.MAX_VERTICAL_CONNECTION_TOLERANCE, sPos.x];
     } else {
@@ -131,7 +145,7 @@ class DragConnector {
 
     // Assign a priority based on the distance:
     // - Alignment with the targetNode
-    // - Vertical alignment (Y axis)
+    // - Vertical/Horizontal distance (depending on orientation)
     // - Proximity
     // - It's already connected.
     // Weighed once per topic, not on each comparison. The sort is stable, so ties keep their order.
@@ -140,7 +154,7 @@ class DragConnector {
       .map((topic) => ({
         topic,
         weight: this._proximityWeight(
-          this._isAligned(topic.getSize(), topic.getPosition(), sPos),
+          this._isAligned(topic.getSize(), topic.getPosition(), sPos, orientation),
           topic,
           sPos,
           currentConnection!,
@@ -161,18 +175,20 @@ class DragConnector {
       const branch = this._getDraggedBranch(dragTopic);
       const right: Candidate[] = [];
       const left: Candidate[] = [];
+      const top: Candidate[] = [];
       this._designerModel.getTopics().forEach((topic, index) => {
         if (branch.has(topic.getId()) || topic.areChildrenShrunken() || topic.isCollapsed()) {
           return;
         }
-        const { x } = topic.getPosition();
-        const { width } = topic.getSize();
+        const { x, y } = topic.getPosition();
+        const { width, height } = topic.getSize();
         // As inReach works them out, x + (width / 2) * side, for either side.
         right.push({ topic, index, border: x + width / 2 });
         left.push({ topic, index, border: x - width / 2 });
+        top.push({ topic, index, border: y - height / 2 });
       });
       const byBorder = (a: Candidate, b: Candidate) => a.border - b.border;
-      result = { right: right.sort(byBorder), left: left.sort(byBorder) };
+      result = { right: right.sort(byBorder), left: left.sort(byBorder), top: top.sort(byBorder) };
       this._dragCandidates.set(dragTopic, result);
     }
     return result;
@@ -218,8 +234,13 @@ class DragConnector {
     targetSize: SizeType,
     targetPosition: PositionType,
     sourcePosition: PositionType,
+    orientation: 'horizontal' | 'vertical',
   ): boolean {
-    // Check vertical alignment (Y axis)
+    if (orientation === 'vertical') {
+      // Tree layout: check horizontal alignment (X axis)
+      return Math.abs(sourcePosition.x - targetPosition.x) < targetSize.width / 2;
+    }
+    // Mindmap layout: check vertical alignment (Y axis)
     return Math.abs(sourcePosition.y - targetPosition.y) < targetSize.height / 2;
   }
 

@@ -29,6 +29,9 @@
   "appbar.tooltip-history": {
     "defaultMessage": "更改历史"
   },
+  "appbar.tooltip-change-layout": {
+    "defaultMessage": "切换导图布局"
+  },
   "appbar.tooltip-redo": {
     "defaultMessage": "重做"
   },
@@ -106,6 +109,21 @@
   },
   "find-in-map.previous": {
     "defaultMessage": "上一个匹配"
+  },
+  "layout-selector.title": {
+    "defaultMessage": "导图布局"
+  },
+  "layout.mindmap.description": {
+    "defaultMessage": "以中心主题向左右两侧对称发散，适合头脑风暴。"
+  },
+  "layout.mindmap.name": {
+    "defaultMessage": "思维导图（左右平衡）"
+  },
+  "layout.tree.description": {
+    "defaultMessage": "自上而下逐层展开，适合按常规阅读顺序梳理结构。"
+  },
+  "layout.tree.name": {
+    "defaultMessage": "组织架构图（从上往下）"
   },
   "link.help_text": {
     "defaultMessage": "地址无效"

@@ -20,6 +20,7 @@ import EventDispispatcher from '../EventDispatcher';
 import type { RaphaelPaper } from './RootedTreeSet';
 import RootedTreeSet from './RootedTreeSet';
 import OriginalLayout from './OriginalLayout';
+import TreeLayout from './TreeLayout';
 import ChangeEvent from './ChangeEvent';
 import type SizeType from '../SizeType';
 import type Node from './Node';
@@ -27,7 +28,7 @@ import type PositionType from '../PositionType';
 import type LayoutEventType from './LayoutEventType';
 import type { SorterPrediction } from './ChildrenSorterStrategy';
 
-import type { OrientationType } from './LayoutType';
+import type { LayoutType, OrientationType } from './LayoutType';
 
 /** The events of the layout manager: 'change' sends each node the layout moved. */
 type LayoutManagerEvents = Record<LayoutEventType, ChangeEvent>;
@@ -57,6 +58,13 @@ class LayoutManager extends EventDispispatcher<LayoutManagerEvents> {
 
   private _mindmapLayout: OriginalLayout;
 
+  private _treeLayout: TreeLayout;
+
+  private _layoutType: LayoutType;
+
+  // The central topic: the root created with the manager. Floating topics are roots too.
+  private _rootNodeId: number;
+
   private _events: ChangeEvent[];
 
   // The pending change of each node in _events: a layout that is not flushed leaves its changes
@@ -68,15 +76,18 @@ class LayoutManager extends EventDispispatcher<LayoutManagerEvents> {
   // change it would move nothing (see needsLayout).
   private _changedSinceLayout = true;
 
-  constructor(rootNodeId: number, rootSize: SizeType) {
+  constructor(rootNodeId: number, rootSize: SizeType, layoutType: LayoutType = 'mindmap') {
     super();
     $assert(typeof rootNodeId === 'number', 'rootNodeId can not be null');
     $assert(rootSize, 'rootSize can not be null');
 
     this._treeSet = new RootedTreeSet();
     this._mindmapLayout = new OriginalLayout(this._treeSet);
+    this._treeLayout = new TreeLayout(this._treeSet);
+    this._layoutType = layoutType;
+    this._rootNodeId = rootNodeId;
 
-    const rootNode = this._mindmapLayout.createNode(
+    const rootNode = this._getCurrentLayout().createNode(
       rootNodeId,
       rootSize,
       { x: 0, y: 0 },
@@ -85,6 +96,10 @@ class LayoutManager extends EventDispispatcher<LayoutManagerEvents> {
     this._treeSet.setRoot(rootNode);
     this._events = [];
     this._eventsById = new Map();
+  }
+
+  private _getCurrentLayout(): OriginalLayout | TreeLayout {
+    return this._layoutType === 'mindmap' ? this._mindmapLayout : this._treeLayout;
   }
 
   updateNodeSize(id: number, size: SizeType): void {
@@ -138,7 +153,7 @@ class LayoutManager extends EventDispispatcher<LayoutManagerEvents> {
   }
 
   connectNode(parentId: number, childId: number, order: number) {
-    this._mindmapLayout.connectNode(parentId, childId, order);
+    this._getCurrentLayout().connectNode(parentId, childId, order);
     this._changedSinceLayout = true;
 
     return this;
@@ -146,7 +161,7 @@ class LayoutManager extends EventDispispatcher<LayoutManagerEvents> {
 
   disconnectNode(id: number): void {
     $assert(typeof id === 'number', 'id can not be null');
-    this._mindmapLayout.disconnectNode(id);
+    this._getCurrentLayout().disconnectNode(id);
     this._changedSinceLayout = true;
   }
 
@@ -164,7 +179,7 @@ class LayoutManager extends EventDispispatcher<LayoutManagerEvents> {
       position !== undefined && Number.isFinite(position.x) && Number.isFinite(position.y),
       'position must have finite x and y',
     );
-    const result = this._mindmapLayout.createNode(id, size, position, 'topic');
+    const result = this._getCurrentLayout().createNode(id, size, position, 'topic');
     this._treeSet.add(result);
     this._changedSinceLayout = true;
 
@@ -253,7 +268,7 @@ class LayoutManager extends EventDispispatcher<LayoutManagerEvents> {
 
   layout(flush?: boolean): LayoutManager {
     // File repositioning ...
-    this._mindmapLayout.layout();
+    this._getCurrentLayout().layout();
     this._changedSinceLayout = false;
 
     // Collect changes ...
@@ -266,8 +281,27 @@ class LayoutManager extends EventDispispatcher<LayoutManagerEvents> {
     return this;
   }
 
+  setLayoutType(layoutType: LayoutType): void {
+    if (this._layoutType !== layoutType) {
+      this._layoutType = layoutType;
+
+      if (layoutType === 'tree') {
+        this._treeLayout.migrateFromLayout();
+      } else if (layoutType === 'mindmap') {
+        this._mindmapLayout.migrateFromLayout(this._rootNodeId);
+      }
+
+      this._changedSinceLayout = true;
+      this.layout(true);
+    }
+  }
+
+  getLayoutType(): LayoutType {
+    return this._layoutType;
+  }
+
   getOrientation(): OrientationType {
-    return this._mindmapLayout.getOrientation();
+    return this._getCurrentLayout().getOrientation();
   }
 
   private _flushEvents() {

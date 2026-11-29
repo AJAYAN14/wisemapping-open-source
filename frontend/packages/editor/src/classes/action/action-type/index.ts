@@ -28,6 +28,7 @@ type ActionType =
   | 'appbar-title'
   | 'keyboard-shortcuts'
   | 'rename'
-  | 'outline-view';
+  | 'outline-view'
+  | 'layout';
 
 export default ActionType;

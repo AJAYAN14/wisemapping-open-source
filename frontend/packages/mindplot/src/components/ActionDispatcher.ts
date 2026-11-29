@@ -30,6 +30,7 @@ import type { FeatureAttributes } from './model/FeatureModel';
 import type FeatureType from './model/FeatureType';
 import type { TopicShapeType } from './model/INodeModel';
 import type { LineType } from './BaseConnectionLine';
+import type { LayoutType } from './layout/LayoutType';
 
 export type TopicImageValue = {
   url: string;
@@ -81,6 +82,7 @@ export interface ActionDispatcherCommands {
   changeRelationshipStrokeStyle: (relationships: Relationship[], strokeStyle: StrokeStyle) => void;
   changeRelationshipEndArrow: (relationships: Relationship[], value: boolean) => void;
   changeRelationshipStartArrow: (relationships: Relationship[], value: boolean) => void;
+  changeLayout: (layout: LayoutType) => void;
   shrinkBranch: (topicsIds: number[], collapse: boolean) => void;
   addFeatureToTopic: (
     topicIds: number[],

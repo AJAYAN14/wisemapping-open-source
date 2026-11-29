@@ -97,6 +97,47 @@ class OriginalLayout {
   }
 
   /**
+   * Migrates node ordering from another layout (e.g., TreeSorter with continuous ordering)
+   * to OriginalLayout's BalancedSorter (even/odd distribution) for the central topic,
+   * and SymmetricSorter for non-root topics.
+   */
+  migrateFromLayout(centralId: number): void {
+    const roots = this._treeSet.getTreeRoots();
+    roots.forEach((node) => {
+      this._migrateNodeOrdering(node, node.getId() === centralId);
+    });
+  }
+
+  private _migrateNodeOrdering(node: Node, isRoot: boolean): void {
+    node.setSorter(isRoot ? OriginalLayout.BALANCED_SORTER : OriginalLayout.SYMMETRIC_SORTER);
+
+    const children = this._treeSet.getChildren(node);
+    if (children.length === 0) {
+      return;
+    }
+
+    const sortedChildren = [...children].sort((a, b) => (a.getOrder() ?? 0) - (b.getOrder() ?? 0));
+    if (isRoot) {
+      const midpoint = Math.ceil(sortedChildren.length / 2);
+      sortedChildren.forEach((child, index) => {
+        if (index < midpoint) {
+          child.setOrder(index * 2);
+        } else {
+          child.setOrder((index - midpoint) * 2 + 1);
+        }
+      });
+    } else {
+      sortedChildren.forEach((child, index) => {
+        child.setOrder(index);
+      });
+    }
+
+    children.forEach((child) => {
+      this._migrateNodeOrdering(child, false);
+    });
+  }
+
+  /**
    * Places the children of `node` around it, then their own children, down the tree. Every
    * parent is laid out on every pass: where its children go depends on their sizes, orders and
    * branches, on its own size, position and side, and on the shape of the tree, which is more

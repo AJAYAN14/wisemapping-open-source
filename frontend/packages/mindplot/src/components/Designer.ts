@@ -1215,7 +1215,7 @@ class Designer extends EventDispispatcher<DesignerEvents> {
     const size = { width: 25, height: 25 };
     const centralModel = mindmap.getCentralTopic();
     $assert(centralModel, 'The map to load has no central topic');
-    const layoutManager = new LayoutManager(centralModel.getId(), size);
+    const layoutManager = new LayoutManager(centralModel.getId(), size, mindmap.getLayout());
 
     layoutManager.addEvent('change', (event: ChangeEvent) => {
       const id = event.getId();
@@ -1336,6 +1336,41 @@ class Designer extends EventDispispatcher<DesignerEvents> {
 
   getLayout(): LayoutType {
     return this.getMindmap().getLayout();
+  }
+
+  changeLayout(layout: LayoutType): void {
+    this._actionDispatcher.changeLayout(layout);
+  }
+
+  /**
+   * Apply layout directly (internal use - no undo history)
+   * @param layout - Layout type
+   * @internal
+   */
+  applyLayout(layout: LayoutType): void {
+    const mindmap = this.getMindmap();
+    mindmap.setLayout(layout);
+
+    const layoutManager = this._eventBussDispatcher.getLayoutManager();
+    const orientation =
+      layout === 'tree' ? ('vertical' as const) : ('horizontal' as const);
+
+    // Update topic orientations before layoutManager.setLayoutType runs layout(true),
+    // so Topic.setPosition/redraw and Selection overlays see the new orientation immediately.
+    this.getModel()
+      .getTopics()
+      .forEach((topic) => {
+        topic.setOrientation(orientation);
+      });
+
+    layoutManager.setLayoutType(layout);
+
+    this._dragManager?.getDragPivot().reset();
+    this.redrawAllTopics();
+    this._selectionShadows.forEach((shadow) => {
+      shadow.update();
+    });
+    this._layoutEventBus.fireEvent('forceLayout');
   }
 
   undo(): void {
