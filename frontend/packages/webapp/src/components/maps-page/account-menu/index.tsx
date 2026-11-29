@@ -46,7 +46,7 @@ import StorageQuotaDialog from './StorageQuotaDialog';
 declare const VITE_APP_VERSION: string | undefined;
 declare const VITE_BUILD_TIME: string | undefined;
 
-const APP_VERSION = typeof VITE_APP_VERSION !== 'undefined' ? VITE_APP_VERSION : '6.1.8';
+const APP_VERSION = typeof VITE_APP_VERSION !== 'undefined' ? VITE_APP_VERSION : '6.1.9';
 const BUILD_TIME = typeof VITE_BUILD_TIME !== 'undefined' ? VITE_BUILD_TIME : '';
 
 const AvatarTrigger = styled(IconButton)(({ theme }) => {
@@ -342,7 +342,15 @@ const AccountMenu = ({
             </SidebarAccountButton>
           </>
         ) : (
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.75, mb: 1.25 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 0.75,
+              mb: 1.25,
+            }}
+          >
             <Tooltip arrow={true} placement="right" title={themeToggleLabel}>
               <CollapsedQuickIconButton
                 size="small"
@@ -419,7 +427,10 @@ const AccountMenu = ({
         <MenuItem disabled sx={{ opacity: '1 !important' }}>
           <Box sx={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
             {fullName && (
-              <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary', lineHeight: 1.3 }}>
+              <Typography
+                variant="body2"
+                sx={{ fontWeight: 600, color: 'text.primary', lineHeight: 1.3 }}
+              >
                 {fullName}
               </Typography>
             )}
@@ -462,7 +473,11 @@ const AccountMenu = ({
         </MenuItem>
         <Divider />
         <MenuItem disabled sx={{ opacity: '0.85 !important', py: 0.75 }}>
-          <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ fontVariantNumeric: 'tabular-nums' }}
+          >
             版本 v{APP_VERSION}
             {BUILD_TIME ? ` · ${BUILD_TIME}` : ''}
           </Typography>

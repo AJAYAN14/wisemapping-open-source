@@ -131,6 +131,38 @@ describe('Selection plus buttons on a touch screen', () => {
     expect(reached).not.toHaveBeenCalled();
   });
 
+  it('cancels a plus button tap when the finger slides past tolerance or a second finger lands', async () => {
+    const { harness, right } = await open();
+    jest.useFakeTimers();
+    const count = topicCount(harness);
+
+    const makeTouchEvent = (type: string, touches: Array<{ clientX: number; clientY: number }>) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'touches', { value: touches });
+      return event;
+    };
+
+    // Sliding > 10px on the button cancels both touchend and the trailing emulated click.
+    right.dispatchEvent(makeTouchEvent('touchstart', [{ clientX: 100, clientY: 100 }]));
+    right.dispatchEvent(makeTouchEvent('touchmove', [{ clientX: 120, clientY: 100 }]));
+    right.dispatchEvent(makeTouchEvent('touchend', []));
+    right.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(topicCount(harness)).toBe(count);
+
+    jest.advanceTimersByTime(300);
+
+    // Multi-touch on the button also cancels the tap.
+    right.dispatchEvent(makeTouchEvent('touchstart', [{ clientX: 100, clientY: 100 }]));
+    right.dispatchEvent(
+      makeTouchEvent('touchmove', [
+        { clientX: 100, clientY: 100 },
+        { clientX: 130, clientY: 130 },
+      ]),
+    );
+    right.dispatchEvent(makeTouchEvent('touchend', []));
+    expect(topicCount(harness)).toBe(count);
+  });
+
   it('shows image preview button when selected topic has an image and fires imagePreview on click', async () => {
     const { harness } = await open();
     const topic = harness.topic(1);

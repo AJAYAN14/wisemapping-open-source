@@ -177,4 +177,62 @@ describe('Designer custom contextMenu support', () => {
     const readonly = await openReadOnly();
     expect(readonly.editTopicById(1)).toBe(false);
   });
+
+  it('suppresses touch-triggered contextmenu on canvas and topic while still allowing mouse right-click', async () => {
+    const harness = await openEditable();
+    const { designer } = harness;
+    const topicGroup = (
+      harness.topic(1).get2DElement() as unknown as { peer: { _native: SVGElement } }
+    ).peer._native;
+
+    const events: ContextMenuEvent[] = [];
+    designer.addEvent('contextMenu', (payload) => {
+      if (payload) {
+        events.push(payload);
+      }
+    });
+
+    // Touch long-press on canvas prevents default browser menu without opening custom menu.
+    const canvasTouchStart = new Event('touchstart', { bubbles: true });
+    Object.defineProperty(canvasTouchStart, 'touches', { value: [{ clientX: 200, clientY: 200 }] });
+    designer.getContainer().dispatchEvent(canvasTouchStart);
+    const canvasTouchCtx = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 200,
+      clientY: 200,
+    });
+    expect(designer.getContainer().dispatchEvent(canvasTouchCtx)).toBe(false);
+    expect(events).toHaveLength(0);
+
+    // Touch long-press on a topic also suppresses custom context menu.
+    const topicTouchCtx = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 120,
+      clientY: 140,
+    });
+    expect(topicGroup.dispatchEvent(topicTouchCtx)).toBe(false);
+    expect(events).toHaveLength(0);
+
+    // A genuine mouse right-click afterwards still opens the context menu.
+    designer
+      .getContainer()
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 2, buttons: 2 }));
+    const mouseCtx = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 260,
+      clientY: 280,
+    });
+    expect(designer.getContainer().dispatchEvent(mouseCtx)).toBe(false);
+    expect(events).toEqual([
+      {
+        target: 'canvas',
+        clientX: 260,
+        clientY: 280,
+        readOnly: false,
+      },
+    ]);
+  });
 });

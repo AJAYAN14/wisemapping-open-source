@@ -844,6 +844,9 @@ abstract class Topic extends NodeGraph {
       }
       mouseEvent.preventDefault();
       mouseEvent.stopPropagation();
+      if (designer.isTouchContextMenu(mouseEvent)) {
+        return;
+      }
       designer.openTopicContextMenu(me, mouseEvent.clientX, mouseEvent.clientY);
     });
     // A tap selects through the mousedown the browser emulates for it, which the handler above
@@ -934,11 +937,7 @@ abstract class Topic extends NodeGraph {
     });
   }
 
-  private applyOuterHaloStyle(
-    theme: Theme,
-    outerShape: Rect,
-    focus: boolean,
-  ): void {
+  private applyOuterHaloStyle(theme: Theme, outerShape: Rect, focus: boolean): void {
     const fillColor = theme.getOuterBackgroundColor(this, focus);
     const borderColor = theme.getOuterBorderColor(this);
     const isFilledShape = this.getShapeType() !== 'line' && this.getShapeType() !== 'none';

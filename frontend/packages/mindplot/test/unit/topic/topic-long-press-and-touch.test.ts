@@ -148,7 +148,11 @@ describe('Topic touch long-press edit & mobile ergonomics', () => {
 
       const shadow = harness.designer.getSelectionShadows().get(leaf) as unknown as {
         _rightPlus: HTMLDivElement & {
-          _pillState: { badge: HTMLSpanElement; labelSpan: HTMLSpanElement; kbdSpan: HTMLSpanElement };
+          _pillState: {
+            badge: HTMLSpanElement;
+            labelSpan: HTMLSpanElement;
+            kbdSpan: HTMLSpanElement;
+          };
         };
       };
       expect(shadow._rightPlus._pillState.kbdSpan.style.display).toBe('none');
@@ -168,5 +172,64 @@ describe('Topic touch long-press edit & mobile ergonomics', () => {
     topic.setOnFocus(true);
     expect(harness.designer.editSelectedTopic()).toBe(true);
     expect(harness.designer.getTextEditor().getActiveTopic()).toBe(topic);
+  });
+
+  it('ignores sub-threshold touch pan jitter and suppresses post-pinch background clicks', async () => {
+    const harness = await open();
+    const topic = harness.topic(3);
+    topic.setOnFocus(true);
+    const canvas = harness.designer.getWorkSpace();
+    const container = harness.designer.getContainer();
+    const initialOrigin = canvas.getSVGElement().getAttribute('viewBox');
+
+    // Sub-threshold touch jitter (< 10px) does not pan the canvas.
+    container.dispatchEvent(touchEvent('touchstart', [{ clientX: 50, clientY: 50 }]));
+    container.dispatchEvent(touchEvent('touchmove', [{ clientX: 56, clientY: 54 }]));
+    container.dispatchEvent(touchEvent('touchend', []));
+    expect(canvas.getSVGElement().getAttribute('viewBox')).toBe(initialOrigin);
+
+    // Lifting one finger of a pinch keeps workspace locked until all fingers lift.
+    topic.setOnFocus(true);
+    container.dispatchEvent(
+      touchEvent('touchstart', [
+        { clientX: 20, clientY: 20 },
+        { clientX: 120, clientY: 20 },
+      ]),
+    );
+    container.dispatchEvent(touchEvent('touchend', [{ clientX: 120, clientY: 20 }]));
+    expect(canvas.isWorkspaceEventsEnabled()).toBe(false);
+
+    container.dispatchEvent(touchEvent('touchend', []));
+    expect(canvas.isWorkspaceEventsEnabled()).toBe(true);
+
+    // Emulated mousedown/mouseup immediately after pinch does not deselect the topic.
+    container.dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true, clientX: 120, clientY: 20 }),
+    );
+    window.document.dispatchEvent(
+      new MouseEvent('mouseup', { bubbles: true, clientX: 120, clientY: 20 }),
+    );
+    expect(topic.isOnFocus()).toBe(true);
+  });
+
+  it('does not start topic dragging on sub-threshold pointer jitter even after 100ms', async () => {
+    const harness = await open();
+    jest.useFakeTimers();
+
+    const topic = harness.topic(3);
+    const group = groupOf(topic);
+    const setMouseEventsSpy = jest.spyOn(topic, 'setMouseEventsEnabled');
+
+    group.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 100, clientY: 100 }));
+    jest.advanceTimersByTime(250);
+    window.document.dispatchEvent(
+      new MouseEvent('mousemove', { bubbles: true, clientX: 102, clientY: 102 }),
+    );
+
+    expect(setMouseEventsSpy).not.toHaveBeenCalledWith(false);
+    expect(topic.isMouseEventsEnabled()).toBe(true);
+    window.document.dispatchEvent(
+      new MouseEvent('mouseup', { bubbles: true, clientX: 102, clientY: 102 }),
+    );
   });
 });

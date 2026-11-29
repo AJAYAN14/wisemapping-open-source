@@ -70,7 +70,8 @@ const isBatchRenderable = (elem: unknown): elem is BatchRenderable =>
 /** How long to wait for a paint where animation frames don't run (a hidden tab). */
 const NO_FRAME_TIMEOUT = 100;
 const VISIBILITY_PADDING_RATIO = 0.08;
-const TOUCH_PAN_THRESHOLD_PX = 5;
+const TOUCH_PAN_THRESHOLD_PX = 10;
+const POST_PINCH_MOUSE_SUPPRESS_MS = 400;
 const DEFERRED_PAN_COMMIT_IDLE_MS = 350;
 export const CANVAS_ZOOM_RANGE = { min: 0.3, max: 7 } as const;
 type BoundsType = { left: number; right: number; top: number; bottom: number };
@@ -102,6 +103,8 @@ class Canvas {
   private _cancelPinch: (() => void) | undefined;
 
   private _mouseDownListener: ((event: Event) => void) | undefined;
+
+  private _suppressEmulatedMouseUntil = 0;
 
   private _flushDeferredPanCommit: ((emitEvents?: boolean) => void) | undefined;
 
@@ -725,12 +728,13 @@ class Canvas {
         screenManager.removeEvent('touchcancel', cancelPinch);
         window.removeEventListener('blur', cancelPinch);
         this._cancelPinch = undefined;
+        this._suppressEmulatedMouseUntil = Date.now() + POST_PINCH_MOUSE_SUPPRESS_MS;
         mWorkspace.enableWorkspaceEvents(true);
       };
 
       const pinchEndListener = (endEvent: Event) => {
         const te = endEvent as TouchEvent;
-        if (!te.touches || te.touches.length < 2) {
+        if (!te.touches || te.touches.length === 0) {
           endPinch();
         }
       };
@@ -746,9 +750,12 @@ class Canvas {
     };
 
     const mouseDownListener = (event: Event) => {
+      if (event.type === 'mousedown' && Date.now() < this._suppressEmulatedMouseUntil) {
+        return;
+      }
       if (event.type === 'touchstart') {
         const touchEvent = event as TouchEvent;
-        if (touchEvent.touches.length >= 2) {
+        if (touchEvent.touches && touchEvent.touches.length >= 2) {
           startPinch(touchEvent);
           return;
         }

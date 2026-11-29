@@ -57,7 +57,6 @@ import NodeModel from './model/NodeModel';
 import type Topic from './Topic';
 import type { DesignerOptions } from './DesignerOptionsBuilder';
 import type DragTopic from './DragTopic';
-import type CentralTopic from './CentralTopic';
 import type FeatureType from './model/FeatureType';
 import type WidgetBuilder from './WidgetBuilder';
 import type { TopicShapeType } from './model/INodeModel';
@@ -70,7 +69,7 @@ import type { ThemeVariant } from './theme/Theme';
 import type ChangeEvent from './layout/ChangeEvent';
 import type { ModelUpdateEvent } from './DesignerUndoManager';
 import HTMLTopicSelected from './HTMLTopicSelected';
-import { hasShortcutModifier } from './util/platform';
+import { hasShortcutModifier, isContextMenuPress } from './util/platform';
 
 /**
  * The zoom range, in workspace units per screen pixel, shared by setZoom(), zoomIn() (down to
@@ -185,6 +184,12 @@ class Designer extends EventDispispatcher<DesignerEvents> {
   private _wheelListener: ((event: WheelEvent) => void) | undefined;
 
   private _contextMenuListener: ((event: MouseEvent) => void) | undefined;
+
+  private _touchTrackListener: (() => void) | undefined;
+
+  private _contextMouseTrackListener: ((event: MouseEvent) => void) | undefined;
+
+  private _lastTouchTimestamp = 0;
 
   // Re-lays out the map once a web font finishes loading (see _registerFontLoadRelayout).
   private _fontLoadListener: (() => void) | undefined;
@@ -363,7 +368,36 @@ class Designer extends EventDispispatcher<DesignerEvents> {
     this.getContainer().addEventListener('wheel', this._wheelListener, { passive: false });
   }
 
+  isTouchContextMenu(event: MouseEvent): boolean {
+    const touchAware = event as MouseEvent & {
+      pointerType?: string;
+      sourceCapabilities?: { firesTouchEvents?: boolean };
+    };
+    if (touchAware.pointerType === 'touch' || touchAware.sourceCapabilities?.firesTouchEvents) {
+      return true;
+    }
+    return this._lastTouchTimestamp > 0 && Date.now() - this._lastTouchTimestamp < 1500;
+  }
+
   private _registerContextMenuEvents(): void {
+    const container = this.getContainer();
+    this._touchTrackListener = () => {
+      this._lastTouchTimestamp = Date.now();
+    };
+    this._contextMouseTrackListener = (event: MouseEvent) => {
+      if (event.button === 2 || isContextMenuPress(event)) {
+        this._lastTouchTimestamp = 0;
+      }
+    };
+    container.addEventListener('touchstart', this._touchTrackListener, {
+      capture: true,
+      passive: true,
+    });
+    container.addEventListener('mousedown', this._contextMouseTrackListener, {
+      capture: true,
+      passive: true,
+    });
+
     this._contextMenuListener = (event: MouseEvent) => {
       if (this.listenerCount('contextMenu') === 0) {
         return;
@@ -376,9 +410,12 @@ class Designer extends EventDispispatcher<DesignerEvents> {
         return;
       }
       event.preventDefault();
+      if (this.isTouchContextMenu(event)) {
+        return;
+      }
       this.openCanvasContextMenu(event.clientX, event.clientY);
     };
-    this.getContainer().addEventListener('contextmenu', this._contextMenuListener);
+    container.addEventListener('contextmenu', this._contextMenuListener);
   }
 
   getActionDispatcher(): StandaloneActionDispatcher {
@@ -400,18 +437,6 @@ class Designer extends EventDispispatcher<DesignerEvents> {
     screenManager.addEvent('click', (event: Event) => {
       // ScreenManager always dispatches 'click' as a synthetic MouseEvent, with the press' modifiers.
       me.onObjectFocusEvent(undefined, event as MouseEvent);
-    });
-
-    // Create nodes on double click...
-    screenManager.addEvent('dblclick', (event: Event) => {
-      if (workspace.isWorkspaceEventsEnabled()) {
-        const originalEvent = event;
-        const mousePos = screenManager.getWorkspaceMousePosition(originalEvent as MouseEvent);
-        const centralTopic: CentralTopic = me.getModel().getCentralTopic();
-
-        const model = me._createChildModel(centralTopic, mousePos);
-        this._actionDispatcher.addTopics([model], [centralTopic.getId()]);
-      }
     });
   }
 
@@ -2280,6 +2305,18 @@ class Designer extends EventDispispatcher<DesignerEvents> {
     if (this._contextMenuListener) {
       this.getContainer().removeEventListener('contextmenu', this._contextMenuListener);
       this._contextMenuListener = undefined;
+    }
+    if (this._touchTrackListener) {
+      this.getContainer().removeEventListener('touchstart', this._touchTrackListener, {
+        capture: true,
+      });
+      this._touchTrackListener = undefined;
+    }
+    if (this._contextMouseTrackListener) {
+      this.getContainer().removeEventListener('mousedown', this._contextMouseTrackListener, {
+        capture: true,
+      });
+      this._contextMouseTrackListener = undefined;
     }
 
     if (this._fontLoadListener) {

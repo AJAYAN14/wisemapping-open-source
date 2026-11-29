@@ -47,22 +47,17 @@ class DragManager {
 
   private _dragPivot: DragPivot;
 
-  private _mouseDownTime: number | undefined;
-
   private _mouseDownPosition: { x: number; y: number } | undefined;
 
-  // Drag thresholds to prevent accidental dragging
+  // Drag threshold to prevent accidental dragging on slight pointer/touch jitter
 
-  private static DRAG_TIME_THRESHOLD_MS = 100; // Minimum time before drag starts
-
-  private static DRAG_DISTANCE_THRESHOLD = 5; // Minimum pixels moved before drag starts
+  private static DRAG_DISTANCE_THRESHOLD = 6; // Minimum screen pixels moved before drag starts
 
   constructor(workspace: Canvas, eventDispatcher: EventBusDispatcher) {
     this._workspace = workspace;
     this._listeners = {};
     this._isDragInProcess = false;
     this._eventDispatcher = eventDispatcher;
-    this._mouseDownTime = undefined;
     this._mouseDownPosition = undefined;
     this._cancelListener = undefined;
     this._keyDownListener = undefined;
@@ -100,9 +95,8 @@ class DragManager {
         // Disable double drag...
         workspace.enableWorkspaceEvents(false);
 
-        // Record mouse down time and position for drag threshold
-        me._mouseDownTime = Date.now();
-        const pos = screen.getWorkspaceMousePosition(event as MouseEvent);
+        // Record mouse down screen position for drag threshold
+        const pos = screen.getClientPosition(event as MouseEvent);
         me._mouseDownPosition = { x: pos.x, y: pos.y };
 
         // Set initial position.
@@ -176,12 +170,9 @@ class DragManager {
       }
 
       if (!this._isDragInProcess) {
-        // Check if drag threshold has been met
-        const currentTime = Date.now();
-        const timeSinceMouseDown = currentTime - (this._mouseDownTime || 0);
-
+        // Check if drag distance threshold has been met in screen pixels
         const originalEvent = event;
-        const currentPos = screen.getWorkspaceMousePosition(originalEvent as MouseEvent);
+        const currentPos = screen.getClientPosition(originalEvent as MouseEvent);
 
         let distanceMoved = 0;
         if (this._mouseDownPosition) {
@@ -190,11 +181,7 @@ class DragManager {
           distanceMoved = Math.sqrt(dx ** 2 + dy ** 2);
         }
 
-        // Only start drag if time threshold OR distance threshold is met
-        const timeThresholdMet = timeSinceMouseDown >= DragManager.DRAG_TIME_THRESHOLD_MS;
-        const distanceThresholdMet = distanceMoved >= DragManager.DRAG_DISTANCE_THRESHOLD;
-
-        if (!timeThresholdMet && !distanceThresholdMet) {
+        if (distanceMoved < DragManager.DRAG_DISTANCE_THRESHOLD) {
           // Threshold not met yet, don't start dragging
           return;
         }
@@ -289,8 +276,7 @@ class DragManager {
       dragNode.setVisibility(false);
     }
 
-    // Reset drag threshold trackers
-    this._mouseDownTime = undefined;
+    // Reset drag threshold tracker
     this._mouseDownPosition = undefined;
   }
 

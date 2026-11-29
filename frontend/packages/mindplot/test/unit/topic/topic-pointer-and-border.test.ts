@@ -56,6 +56,18 @@ describe('Topic pointer events', () => {
     expect(reached).not.toHaveBeenCalled();
   });
 
+  it('does not create a topic when double-clicking empty canvas space', async () => {
+    const harness = await open();
+    const beforeCount = harness.designer.getModel().getTopics().length;
+
+    harness.designer
+      .getContainer()
+      .dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 250, clientY: 180 }));
+
+    expect(harness.designer.getModel().getTopics().length).toBe(beforeCount);
+    expect(harness.designer.getTextEditor().isActive()).toBe(false);
+  });
+
   it('keeps a click on a topic from reaching the canvas', async () => {
     const harness = await open();
     const reached = jest.fn();

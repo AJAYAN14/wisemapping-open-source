@@ -179,7 +179,8 @@ const isTouchOrMobileDevice = (): boolean => {
   const hasTouchNarrowViewport =
     hasMatchMedia &&
     window.matchMedia('(max-width: 899.95px)').matches &&
-    ((typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || 'ontouchstart' in window);
+    ((typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ||
+      'ontouchstart' in window);
   if (hasTouchNarrowViewport) {
     return true;
   }
@@ -399,7 +400,10 @@ class HTMLTopicSelected {
     return { visualScale, padding, borderWidth, ringWidth, borderRadius };
   }
 
-  private getPillScale(visualScale = this.getVisualScale(), isTouch = isTouchOrMobileDevice()): number {
+  private getPillScale(
+    visualScale = this.getVisualScale(),
+    isTouch = isTouchOrMobileDevice(),
+  ): number {
     return isTouch
       ? Math.max(0.65, Math.min(1.15, Number(visualScale.toFixed(3))))
       : Math.max(0.45, Math.min(1.25, Number(visualScale.toFixed(3))));
@@ -727,11 +731,7 @@ class HTMLTopicSelected {
   /**
    * Set up hover effect for action pills
    */
-  private setupHoverEffect(
-    button: ActionPillElement,
-    baseColor: string,
-    hoverColor: string,
-  ): void {
+  private setupHoverEffect(button: ActionPillElement, baseColor: string, hoverColor: string): void {
     if (button.dataset['hoverSetup'] === 'true') {
       button._baseColor = baseColor;
       button._hoverColor = hoverColor;
@@ -764,6 +764,9 @@ class HTMLTopicSelected {
    */
   private addPlusButtonHandlers(button: HTMLButtonElement, handler: () => void): void {
     let touchHandled = false;
+    let touchStartPos: { x: number; y: number } | undefined;
+    let touchMoved = false;
+    const touchMoveTolerancePx = 10;
 
     // Handle click events (desktop, mobile fallback, and native Enter/Space keyboard activation)
     button.addEventListener('click', (event) => {
@@ -788,24 +791,67 @@ class HTMLTopicSelected {
     button.addEventListener('touchstart', (event) => {
       // Stop propagation but don't prevent default to allow normal touch behavior
       event.stopPropagation();
+      if (event.touches && event.touches.length > 1) {
+        touchMoved = true;
+        touchStartPos = undefined;
+        this.setPillActiveState(button, false);
+        return;
+      }
+      const touch = event.touches?.[0];
+      touchStartPos = touch ? { x: touch.clientX, y: touch.clientY } : undefined;
+      touchMoved = false;
       this.setPillActiveState(button, true);
     });
+
+    button.addEventListener(
+      'touchmove',
+      (event) => {
+        if (touchMoved) {
+          return;
+        }
+        if (event.touches && event.touches.length > 1) {
+          touchMoved = true;
+          this.setPillActiveState(button, false);
+          return;
+        }
+        const touch = event.touches?.[0];
+        if (
+          touchStartPos &&
+          touch &&
+          Math.hypot(touch.clientX - touchStartPos.x, touch.clientY - touchStartPos.y) >
+            touchMoveTolerancePx
+        ) {
+          touchMoved = true;
+          this.setPillActiveState(button, false);
+        }
+      },
+      { passive: true },
+    );
 
     button.addEventListener('touchend', (event) => {
       event.stopPropagation();
       event.preventDefault();
+      const wasMoved = touchMoved;
+      touchStartPos = undefined;
+      touchMoved = false;
       touchHandled = true;
+      setTimeout(() => {
+        touchHandled = false;
+      }, 300);
+      if (wasMoved) {
+        this.setPillActiveState(button, false);
+        return;
+      }
       handler();
       setTimeout(() => {
         this.setPillActiveState(button, false);
       }, 150);
-      setTimeout(() => {
-        touchHandled = false;
-      }, 300);
     });
 
     // Reset flag and color if touch is cancelled (e.g., user swipes away)
     button.addEventListener('touchcancel', () => {
+      touchStartPos = undefined;
+      touchMoved = false;
       touchHandled = false;
       this.setPillActiveState(button, false);
     });
@@ -862,8 +908,7 @@ class HTMLTopicSelected {
     kbdSpan.setAttribute('aria-hidden', 'true');
     kbdSpan.style.fontSize = '10px';
     kbdSpan.style.fontWeight = '500';
-    kbdSpan.style.fontFamily =
-      'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+    kbdSpan.style.fontFamily = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
     kbdSpan.style.lineHeight = '1';
     kbdSpan.style.padding = '2px 5px';
     kbdSpan.style.borderRadius = '4px';
@@ -1197,7 +1242,8 @@ class HTMLTopicSelected {
     if (!this._isVisible && active) {
       return;
     }
-    const nextTransform = active && (dx !== 0 || dy !== 0) ? `translate3d(${dx}px, ${dy}px, 0)` : '';
+    const nextTransform =
+      active && (dx !== 0 || dy !== 0) ? `translate3d(${dx}px, ${dy}px, 0)` : '';
     const nextWillChange = active ? 'transform' : '';
     if (this._overlayContainer) {
       this._overlayContainer.style.transform = nextTransform;
