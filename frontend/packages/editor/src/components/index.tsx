@@ -19,7 +19,14 @@
 import React, { ReactElement, useMemo, useRef, useState } from 'react';
 
 import { IntlProvider, FormattedMessage } from 'react-intl';
-import { $notify, ContextMenuEvent, DeleteConfirmEvent, ImagePreviewEvent } from '@wisemapping/mindplot';
+import OpenWithRoundedIcon from '@mui/icons-material/OpenWithRounded';
+import {
+  $notify,
+  ContextMenuEvent,
+  DeleteConfirmEvent,
+  ImagePreviewEvent,
+  MoveConfirmEvent,
+} from '@wisemapping/mindplot';
 import {
   blobToDataUrl,
   compressTopicImage,
@@ -95,9 +102,10 @@ const EditorContent = ({
   const { mode: internalMode } = useTheme();
   const [imagePreview, setImagePreview] = useState<ImagePreviewEvent | null>(null);
   const [pendingDelete, setPendingDelete] = useState<DeleteConfirmEvent | null>(null);
+  const [pendingMove, setPendingMove] = useState<MoveConfirmEvent | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuEvent | null>(null);
 
-  // Subscribe to designer image preview, delete confirmation, and custom context menu requests
+  // Subscribe to designer image preview, delete/move confirmation, and custom context menu requests
   React.useEffect(() => {
     if (!designer) {
       return undefined;
@@ -108,15 +116,20 @@ const EditorContent = ({
     const handleDeleteConfirm = (payload: DeleteConfirmEvent) => {
       setPendingDelete(payload);
     };
+    const handleMoveConfirm = (payload: MoveConfirmEvent) => {
+      setPendingMove(payload);
+    };
     const handleContextMenu = (payload: ContextMenuEvent) => {
       setContextMenu(payload);
     };
     designer.addEvent('imagePreview', handleImagePreview);
     designer.addEvent('deleteConfirm', handleDeleteConfirm);
+    designer.addEvent('moveConfirm', handleMoveConfirm);
     designer.addEvent('contextMenu', handleContextMenu);
     return () => {
       designer.removeEvent('imagePreview', handleImagePreview);
       designer.removeEvent('deleteConfirm', handleDeleteConfirm);
+      designer.removeEvent('moveConfirm', handleMoveConfirm);
       designer.removeEvent('contextMenu', handleContextMenu);
     };
   }, [designer]);
@@ -452,6 +465,98 @@ const EditorContent = ({
               target?.confirm();
             }}
             onCancel={() => setPendingDelete(null)}
+          />
+
+          <ConfirmDeleteDialog
+            open={Boolean(pendingMove)}
+            tone="primary"
+            icon={<OpenWithRoundedIcon fontSize="small" />}
+            testId="confirm-move-dialog"
+            cancelTestId="confirm-move-cancel"
+            submitTestId="confirm-move-submit"
+            title={<FormattedMessage id="confirm-move.title" defaultMessage="Move topic?" />}
+            confirmLabel={
+              <FormattedMessage id="confirm-move.confirm" defaultMessage="Move" />
+            }
+            message={(() => {
+              if (!pendingMove) {
+                return '';
+              }
+              const topicTitle = pendingMove.topicTitle;
+              const targetTitle = pendingMove.targetParentTitle;
+              if (pendingMove.isReparent) {
+                if (topicTitle && targetTitle) {
+                  return (
+                    <FormattedMessage
+                      id="confirm-move.reparent-named"
+                      defaultMessage='Move "{topic}" under "{target}" as a child topic?'
+                      values={{ topic: topicTitle, target: targetTitle }}
+                    />
+                  );
+                }
+                if (targetTitle) {
+                  return (
+                    <FormattedMessage
+                      id="confirm-move.reparent-target"
+                      defaultMessage='Move this topic under "{target}" as a child topic?'
+                      values={{ target: targetTitle }}
+                    />
+                  );
+                }
+                return (
+                  <FormattedMessage
+                    id="confirm-move.reparent-generic"
+                    defaultMessage="Move this topic under the selected parent topic?"
+                  />
+                );
+              }
+              if (pendingMove.isReorder) {
+                return topicTitle ? (
+                  <FormattedMessage
+                    id="confirm-move.reorder-named"
+                    defaultMessage='Move "{topic}" to this new position?'
+                    values={{ topic: topicTitle }}
+                  />
+                ) : (
+                  <FormattedMessage
+                    id="confirm-move.reorder-generic"
+                    defaultMessage="Move this topic to the new position?"
+                  />
+                );
+              }
+              if (pendingMove.isDetach) {
+                return topicTitle ? (
+                  <FormattedMessage
+                    id="confirm-move.detach-named"
+                    defaultMessage='Detach "{topic}" from its current parent topic?'
+                    values={{ topic: topicTitle }}
+                  />
+                ) : (
+                  <FormattedMessage
+                    id="confirm-move.detach-generic"
+                    defaultMessage="Detach this topic from its current parent topic?"
+                  />
+                );
+              }
+              return topicTitle ? (
+                <FormattedMessage
+                  id="confirm-move.free-named"
+                  defaultMessage='Move "{topic}" to this position?'
+                  values={{ topic: topicTitle }}
+                />
+              ) : (
+                <FormattedMessage
+                  id="confirm-move.free-generic"
+                  defaultMessage="Move this topic to this position?"
+                />
+              );
+            })()}
+            onConfirm={() => {
+              const target = pendingMove;
+              setPendingMove(null);
+              target?.confirm();
+            }}
+            onCancel={() => setPendingMove(null)}
           />
 
           {!model?.isMapLoadded() && <EditorLoadingSkeleton />}

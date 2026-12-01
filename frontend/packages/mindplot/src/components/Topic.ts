@@ -23,8 +23,13 @@ import type {
   ElementPeer,
 } from '@wisemapping/web2d';
 import { $assert } from './util/assert';
-import { hasShortcutModifier, isContextMenuPress } from './util/platform';
-import { isShrinkConnectorTouch, markObjectTouch } from './util/objectTouch';
+import {
+  hasShortcutModifier,
+  isContextMenuPress,
+  isGenuineMouseEvent,
+  isTouchTriggeredMouseEvent,
+} from './util/platform';
+import { markObjectTouch } from './util/objectTouch';
 
 import type { NodeOption } from './NodeGraph';
 import NodeGraph from './NodeGraph';
@@ -125,10 +130,11 @@ abstract class Topic extends NodeGraph {
   // Font height measured by the redraw in progress, so the text is measured once per redraw.
   private _measuredFontHeight: number | undefined;
 
-  // Suppresses synthetic mousedown/click emitted by mobile browsers after a long-press edit.
+  // Suppresses synthetic mousedown/click emitted by mobile browsers after a touch drag.
   private _suppressEmulatedMouseUntil = 0;
 
-  private _cancelLongPress: (() => void) | undefined;
+  // Timestamp of the last touchstart on this topic to suppress touch-emulated dblclick editing.
+  private _lastTouchTimestamp = 0;
 
   private _outerHaloSuppressed = false;
 
@@ -183,6 +189,16 @@ abstract class Topic extends NodeGraph {
     });
 
     this.addEvent('dblclick', (event: Event) => {
+      const mouseEvent = event as MouseEvent;
+      const designer = this.getDesigner();
+      if (
+        isTouchTriggeredMouseEvent(mouseEvent, this._lastTouchTimestamp) ||
+        designer?.isTouchTriggeredEvent(mouseEvent)
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       const dispatcher = this._getTopicEventDispatcher();
       if (!dispatcher) {
         console.warn('TopicEventDispatcher not provided. Double click editing is disabled.');
@@ -812,6 +828,13 @@ abstract class Topic extends NodeGraph {
     return Date.now() < this._suppressEmulatedMouseUntil;
   }
 
+  suppressEmulatedMouse(durationMs = 650): void {
+    this._suppressEmulatedMouseUntil = Math.max(
+      this._suppressEmulatedMouseUntil,
+      Date.now() + durationMs,
+    );
+  }
+
   private registerDefaultListenersToElement(elem: ElementClass<ElementPeer>, topic: Topic) {
     const mouseOver = function mouseOver() {
       if (topic.isMouseEventsEnabled()) {
@@ -831,6 +854,10 @@ abstract class Topic extends NodeGraph {
     // Focus events ...
     elem.addEvent('mousedown', (event: Event) => {
       const mouseEvent = event as MouseEvent;
+      if (isGenuineMouseEvent(mouseEvent) || mouseEvent.button === 2 || isContextMenuPress(mouseEvent)) {
+        me._lastTouchTimestamp = 0;
+        me.getDesigner()?.recordMouseInput();
+      }
       if (mouseEvent.button === 2 || isContextMenuPress(mouseEvent)) {
         return;
       }
@@ -875,91 +902,13 @@ abstract class Topic extends NodeGraph {
       }
       designer.openTopicContextMenu(me, mouseEvent.clientX, mouseEvent.clientY);
     });
-    // A tap selects through the mousedown the browser emulates for it, which the handler above
-    // keeps from the canvas. The touch itself still reaches it, to pan on a swipe, while a
-    // stationary long-press (~420ms) on a topic opens inline text editing directly.
+    // Mark touches on topics so Canvas preserves selection on tap instead of clearing focus,
+    // and track touch recency so touch double-taps do not trigger inline text editing.
+    // Touch dragging is handled by DragManager via stationary long-press.
     elem.addEvent('touchstart', (event: Event) => {
       markObjectTouch(event);
-      me._cancelLongPress?.();
-
-      if (isShrinkConnectorTouch(event)) {
-        return;
-      }
-
-      if (me.isReadOnly() || !me.isMouseEventsEnabled()) {
-        return;
-      }
-      const touchEvent = event as TouchEvent;
-      if (!touchEvent.touches || touchEvent.touches.length !== 1) {
-        return;
-      }
-
-      const touch = touchEvent.touches[0]!;
-      const startX = touch.clientX;
-      const startY = touch.clientY;
-      let longPressTriggered = false;
-
-      const cleanup = () => {
-        window.clearTimeout(timer);
-        window.removeEventListener('touchmove', onTouchMove);
-        window.removeEventListener('touchend', onTouchEnd);
-        window.removeEventListener('touchcancel', onTouchCancel);
-        me._cancelLongPress = undefined;
-      };
-
-      const onTouchMove = (moveEvent: Event) => {
-        const te = moveEvent as TouchEvent;
-        if (!te.touches || te.touches.length !== 1) {
-          cleanup();
-          return;
-        }
-        const current = te.touches[0]!;
-        if (Math.hypot(current.clientX - startX, current.clientY - startY) > 10) {
-          cleanup();
-        }
-      };
-
-      const onTouchEnd = (endEvent: Event) => {
-        if (longPressTriggered) {
-          endEvent.preventDefault();
-          endEvent.stopPropagation();
-        }
-        cleanup();
-      };
-
-      const onTouchCancel = () => {
-        cleanup();
-      };
-
-      const timer = window.setTimeout(() => {
-        longPressTriggered = true;
-        cleanup();
-
-        const designer = me.getDesigner();
-        if (!designer || me.isReadOnly()) {
-          return;
-        }
-        // End any pending touch pan silently so lifting the finger will not clear selection.
-        designer.getWorkSpace().cancelPan();
-        me._suppressEmulatedMouseUntil = Date.now() + 650;
-
-        if (!me.isOnFocus()) {
-          designer.selectOnClick(topic, true, new MouseEvent('mousedown'));
-        }
-        me._getTopicEventDispatcher()?.show(me);
-        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-          try {
-            navigator.vibrate(15);
-          } catch {
-            // Ignore vibration permission errors.
-          }
-        }
-      }, 420);
-
-      me._cancelLongPress = cleanup;
-      window.addEventListener('touchmove', onTouchMove, { passive: true });
-      window.addEventListener('touchend', onTouchEnd, { passive: false });
-      window.addEventListener('touchcancel', onTouchCancel, { passive: true });
+      me._lastTouchTimestamp = Date.now();
+      me.getDesigner()?.recordTouchInput();
     });
   }
 
@@ -1525,7 +1474,6 @@ abstract class Topic extends NodeGraph {
   }
 
   removeFromWorkspace(workspace: Canvas): void {
-    this._cancelLongPress?.();
     // Unselect topic first (fires topicUnselected event)
     // This ensures topicUnselected fires before topicRemoved
     if (this.isOnFocus()) {

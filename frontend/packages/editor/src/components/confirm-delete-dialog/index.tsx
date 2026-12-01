@@ -28,6 +28,11 @@ export type ConfirmDeleteDialogProps = {
   message: React.ReactNode;
   confirmLabel?: React.ReactNode;
   cancelLabel?: React.ReactNode;
+  tone?: 'danger' | 'primary';
+  icon?: React.ReactNode;
+  testId?: string;
+  cancelTestId?: string;
+  submitTestId?: string;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -99,8 +104,11 @@ const DialogBody = styled('div')({
   padding: '22px 22px 16px',
 });
 
-const IconBadge = styled('div')(({ theme }) => {
+const IconBadge = styled('div', {
+  shouldForwardProp: (prop) => prop !== 'tone',
+})<{ tone: 'danger' | 'primary' }>(({ theme, tone }) => {
   const isDark = theme.palette.mode === 'dark';
+  const isPrimary = tone === 'primary';
   return {
     width: '38px',
     height: '38px',
@@ -109,8 +117,14 @@ const IconBadge = styled('div')(({ theme }) => {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.18)' : 'rgba(239, 68, 68, 0.12)',
-    color: isDark ? '#f87171' : '#dc2626',
+    backgroundColor: isPrimary
+      ? isDark
+        ? 'rgba(10, 132, 255, 0.2)'
+        : 'rgba(0, 122, 255, 0.12)'
+      : isDark
+        ? 'rgba(239, 68, 68, 0.18)'
+        : 'rgba(239, 68, 68, 0.12)',
+    color: isPrimary ? (isDark ? '#60a5fa' : '#007aff') : isDark ? '#f87171' : '#dc2626',
   };
 });
 
@@ -150,13 +164,15 @@ const ActionsRow = styled('div')(({ theme }) => {
 
 const ActionButton = styled('button', {
   shouldForwardProp: (prop) => prop !== 'tone',
-})<{ tone: 'cancel' | 'danger' }>(({ theme, tone }) => {
+})<{ tone: 'cancel' | 'danger' | 'primary' }>(({ theme, tone }) => {
   const isDark = theme.palette.mode === 'dark';
   const isDanger = tone === 'danger';
+  const isPrimary = tone === 'primary';
+  const isSolid = isDanger || isPrimary;
 
   return {
     appearance: 'none',
-    border: isDanger
+    border: isSolid
       ? 'none'
       : `1px solid ${isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.12)'}`,
     borderRadius: '11px',
@@ -170,19 +186,27 @@ const ActionButton = styled('button', {
       ? isDark
         ? '#ef4444'
         : '#dc2626'
-      : isDark
-        ? 'rgba(255, 255, 255, 0.08)'
-        : 'rgba(0, 0, 0, 0.04)',
-    color: isDanger ? '#ffffff' : theme.palette.text.primary,
+      : isPrimary
+        ? isDark
+          ? '#0a84ff'
+          : '#007aff'
+        : isDark
+          ? 'rgba(255, 255, 255, 0.08)'
+          : 'rgba(0, 0, 0, 0.04)',
+    color: isSolid ? '#ffffff' : theme.palette.text.primary,
     transition: 'background-color 140ms ease, transform 120ms cubic-bezier(0.2, 0, 0, 1)',
     '&:hover': {
       backgroundColor: isDanger
         ? isDark
           ? '#dc2626'
           : '#b91c1c'
-        : isDark
-          ? 'rgba(255, 255, 255, 0.14)'
-          : 'rgba(0, 0, 0, 0.08)',
+        : isPrimary
+          ? isDark
+            ? '#2563eb'
+            : '#0062cc'
+          : isDark
+            ? 'rgba(255, 255, 255, 0.14)'
+            : 'rgba(0, 0, 0, 0.08)',
     },
     '&:active': {
       transform: 'scale(0.97)',
@@ -222,6 +246,11 @@ const ConfirmDeleteDialog = ({
   message,
   confirmLabel,
   cancelLabel,
+  tone = 'danger',
+  icon,
+  testId = 'confirm-delete-dialog',
+  cancelTestId = 'confirm-delete-cancel',
+  submitTestId = 'confirm-delete-submit',
   onConfirm,
   onCancel,
 }: ConfirmDeleteDialogProps): ReactElement | null => {
@@ -356,7 +385,7 @@ const ConfirmDeleteDialog = ({
       theme={theme}
       aria-labelledby={titleId}
       aria-describedby={messageId}
-      data-testid="confirm-delete-dialog"
+      data-testid={testId}
       {...({ closedby: 'any' } as Record<string, string>)}
       onClose={handleClose}
       onKeyDown={(e) => {
@@ -366,8 +395,8 @@ const ConfirmDeleteDialog = ({
     >
       <form method="dialog" onSubmit={handleFormSubmit}>
         <DialogBody>
-          <IconBadge aria-hidden="true">
-            <WarningAmberRoundedIcon fontSize="small" />
+          <IconBadge tone={tone} aria-hidden="true">
+            {icon ?? <WarningAmberRoundedIcon fontSize="small" />}
           </IconBadge>
           <TextColumn>
             <DialogTitle id={titleId}>{title}</DialogTitle>
@@ -381,15 +410,15 @@ const ConfirmDeleteDialog = ({
             value="cancel"
             tone="cancel"
             autoFocus
-            data-testid="confirm-delete-cancel"
+            data-testid={cancelTestId}
           >
             {cancelLabel ?? <FormattedMessage id="action.cancel" defaultMessage="Cancel" />}
           </ActionButton>
           <ActionButton
             type="submit"
             value="confirm"
-            tone="danger"
-            data-testid="confirm-delete-submit"
+            tone={tone}
+            data-testid={submitTestId}
           >
             {confirmLabel ?? <FormattedMessage id="action.delete" defaultMessage="Delete" />}
           </ActionButton>

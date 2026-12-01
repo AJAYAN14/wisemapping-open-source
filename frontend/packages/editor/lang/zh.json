@@ -532,5 +532,38 @@
   },
   "confirm-delete.topic-with-children": {
     "defaultMessage": "该主题包含子节点，删除后将一并移除（可通过撤销恢复）。确定删除吗？"
+  },
+  "confirm-move.title": {
+    "defaultMessage": "确认移动主题？"
+  },
+  "confirm-move.confirm": {
+    "defaultMessage": "确认移动"
+  },
+  "confirm-move.reparent-named": {
+    "defaultMessage": "确定将“{topic}”移动到“{target}”下作为子主题吗？"
+  },
+  "confirm-move.reparent-target": {
+    "defaultMessage": "确定将该主题移动到“{target}”下作为子主题吗？"
+  },
+  "confirm-move.reparent-generic": {
+    "defaultMessage": "确定将该主题移动到目标主题下作为子主题吗？"
+  },
+  "confirm-move.reorder-named": {
+    "defaultMessage": "确定将“{topic}”调整到这个新位置吗？"
+  },
+  "confirm-move.reorder-generic": {
+    "defaultMessage": "确定将该主题调整到新位置吗？"
+  },
+  "confirm-move.detach-named": {
+    "defaultMessage": "确定将“{topic}”从当前父主题移出吗？"
+  },
+  "confirm-move.detach-generic": {
+    "defaultMessage": "确定将该主题从当前父主题移出吗？"
+  },
+  "confirm-move.free-named": {
+    "defaultMessage": "确定将“{topic}”移动到新位置吗？"
+  },
+  "confirm-move.free-generic": {
+    "defaultMessage": "确定将该主题移动到新位置吗？"
   }
 }

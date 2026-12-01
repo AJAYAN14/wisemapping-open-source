@@ -16,6 +16,7 @@
  *   limitations under the License.
  */
 import { $assert } from './util/assert';
+import { isShrinkConnectorTouch } from './util/objectTouch';
 import { isContextMenuPress } from './util/platform';
 import type DragPivot from './DragPivot';
 import DragTopic from './DragTopic';
@@ -40,6 +41,14 @@ class DragManager {
 
   private _mouseUpListener: ((event: Event) => void) | undefined;
 
+  private _touchMoveListener: ((event: Event) => void) | undefined;
+
+  private _touchEndListener: ((event: Event) => void) | undefined;
+
+  private _touchCancelListener: ((event: Event) => void) | undefined;
+
+  private _cancelPendingTouchHold: (() => void) | undefined;
+
   // Abandons the drag in progress: on window blur or Escape ...
   private _cancelListener: ((event: Event) => void) | undefined;
 
@@ -50,8 +59,12 @@ class DragManager {
   private _mouseDownPosition: { x: number; y: number } | undefined;
 
   // Drag threshold to prevent accidental dragging on slight pointer/touch jitter
+  private static DRAG_DISTANCE_THRESHOLD = 6; // Minimum screen pixels moved before mouse drag starts
 
-  private static DRAG_DISTANCE_THRESHOLD = 6; // Minimum screen pixels moved before drag starts
+  // Touch drag requires a brief stationary hold so normal single-finger swipes still pan the map.
+  private static TOUCH_DRAG_HOLD_MS = 350;
+
+  private static TOUCH_DRAG_HOLD_TOLERANCE_PX = 10;
 
   constructor(workspace: Canvas, eventDispatcher: EventBusDispatcher) {
     this._workspace = workspace;
@@ -121,24 +134,216 @@ class DragManager {
         const mouseUpListener = dragManager._buildMouseUpListener(workspace, dragNode, dragManager);
         document.addEventListener('mouseup', mouseUpListener);
 
-        // The release may never reach the page if the window loses focus, and Escape abandons the
-        // drag. Both leave the topic where it was ...
-        const cancelListener = (cancelEvent: Event) =>
-          me._endDrag(workspace, dragNode, cancelEvent, true);
-        me._cancelListener = cancelListener;
-        window.addEventListener('blur', cancelListener);
-        me._keyDownListener = (keyEvent: KeyboardEvent) => {
-          if (keyEvent.key === 'Escape') {
-            cancelListener(keyEvent);
-          }
-        };
-        document.addEventListener('keydown', me._keyDownListener);
+        me._bindAbortListeners(workspace, dragNode);
 
         // Change cursor.
         window.document.body.style.cursor = 'move';
       }
     };
     topic.addEvent('mousedown', mouseDownListener);
+
+    const touchStartListener = function touchStartListener(event: Event) {
+      if (isShrinkConnectorTouch(event)) {
+        return;
+      }
+      if (topic.isEmulatedMouseSuppressed?.() || !topic.isMouseEventsEnabled?.()) {
+        return;
+      }
+      if (!workspace.isWorkspaceEventsEnabled() || me._isDragInProcess) {
+        return;
+      }
+      const touchEvent = event as TouchEvent;
+      if (!touchEvent.touches || touchEvent.touches.length !== 1) {
+        return;
+      }
+
+      me._cancelPendingTouchHold?.();
+
+      const startTouch = touchEvent.touches[0]!;
+      const touchId = startTouch.identifier;
+      const startX = startTouch.clientX;
+      const startY = startTouch.clientY;
+
+      const findTouch = (list: TouchList | undefined): Touch | undefined => {
+        if (!list || list.length === 0) {
+          return undefined;
+        }
+        for (let i = 0; i < list.length; i += 1) {
+          const item = list[i];
+          if (item && item.identifier === touchId) {
+            return item;
+          }
+        }
+        return list[0];
+      };
+
+      const cleanupHold = () => {
+        window.clearTimeout(holdTimer);
+        window.removeEventListener('touchstart', onHoldTouchStart);
+        window.removeEventListener('touchmove', onHoldTouchMove);
+        window.removeEventListener('touchend', cleanupHold);
+        window.removeEventListener('touchcancel', cleanupHold);
+        window.removeEventListener('blur', cleanupHold);
+        if (me._cancelPendingTouchHold === cleanupHold) {
+          me._cancelPendingTouchHold = undefined;
+        }
+      };
+
+      const onHoldTouchStart = (nextEvent: Event) => {
+        const te = nextEvent as TouchEvent;
+        if (te.touches && te.touches.length >= 2) {
+          cleanupHold();
+        }
+      };
+
+      const onHoldTouchMove = (moveEvent: Event) => {
+        const te = moveEvent as TouchEvent;
+        if (!te.touches || te.touches.length !== 1) {
+          cleanupHold();
+          return;
+        }
+        const current = findTouch(te.touches);
+        if (!current) {
+          cleanupHold();
+          return;
+        }
+        if (Math.hypot(current.clientX - startX, current.clientY - startY) > DragManager.TOUCH_DRAG_HOLD_TOLERANCE_PX) {
+          cleanupHold();
+        }
+      };
+
+      const holdTimer = window.setTimeout(() => {
+        cleanupHold();
+        if (!topic.isInWorkspace() || topic.isEmulatedMouseSuppressed?.() || me._isDragInProcess) {
+          return;
+        }
+
+        // Release any pending single-finger canvas pan silently before starting topic drag.
+        workspace.cancelPan();
+        if (!workspace.isWorkspaceEventsEnabled()) {
+          return;
+        }
+        workspace.enableWorkspaceEvents(false);
+
+        const designer = topic.getDesigner?.();
+        if (designer && !topic.isOnFocus()) {
+          designer.selectOnClick(topic, true, new MouseEvent('mousedown'));
+        }
+        topic.suppressEmulatedMouse?.(650);
+
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          try {
+            navigator.vibrate(15);
+          } catch {
+            // Ignore vibration permission errors.
+          }
+        }
+
+        const layoutManager = me._eventDispatcher.getLayoutManager();
+        const dragNode: DragTopic = DragTopic.withPivot(me._dragPivot, () =>
+          topic.createDragNode(layoutManager),
+        );
+        dragNode.setTouchDrag(true);
+
+        const startDragListener = me._listeners.startdragging;
+        if (startDragListener) {
+          startDragListener(event as unknown as MouseEvent, dragNode);
+        }
+
+        workspace.append(dragNode);
+        me._isDragInProcess = true;
+
+        const initialTouchEvent = {
+          type: 'touchstart',
+          touches: [{ clientX: startX, clientY: startY }],
+        } as unknown as TouchEvent;
+        const initialPos = screen.getWorkspaceMousePosition(initialTouchEvent);
+        dragNode.setPosition(initialPos.x, initialPos.y);
+
+        let hasTouchMoved = false;
+
+        const touchMoveListener = (moveEvent: Event) => {
+          if (dragNode.isDraggedTopicRemoved()) {
+            me._endDrag(workspace, dragNode, moveEvent, true);
+            return;
+          }
+          const te = moveEvent as TouchEvent;
+          if (!te.touches || te.touches.length >= 2) {
+            me._endDrag(workspace, dragNode, moveEvent, true);
+            return;
+          }
+          const current = findTouch(te.touches);
+          if (!current) {
+            return;
+          }
+          moveEvent.preventDefault();
+          if (!hasTouchMoved) {
+            if (
+              Math.hypot(current.clientX - startX, current.clientY - startY) <
+              DragManager.DRAG_DISTANCE_THRESHOLD
+            ) {
+              return;
+            }
+            hasTouchMoved = true;
+          }
+          const wsPos = screen.getWorkspaceMousePosition({
+            type: 'touchmove',
+            touches: [{ clientX: current.clientX, clientY: current.clientY }],
+          } as unknown as TouchEvent);
+          dragNode.setPosition(wsPos.x, wsPos.y);
+          me._listeners.dragging?.(moveEvent as unknown as MouseEvent, dragNode);
+        };
+
+        const touchEndListener = (endEvent: Event) => {
+          const te = endEvent as TouchEvent;
+          const ended =
+            (te.touches?.length ?? 0) === 0 ||
+            Boolean(te.changedTouches && findTouch(te.changedTouches));
+          if (!ended) {
+            return;
+          }
+          endEvent.preventDefault();
+          endEvent.stopPropagation();
+          topic.suppressEmulatedMouse?.(650);
+          me._endDrag(workspace, dragNode, endEvent, !hasTouchMoved);
+        };
+
+        const touchCancelListener = (cancelEvent: Event) => {
+          topic.suppressEmulatedMouse?.(650);
+          me._endDrag(workspace, dragNode, cancelEvent, true);
+        };
+
+        me._touchMoveListener = touchMoveListener;
+        me._touchEndListener = touchEndListener;
+        me._touchCancelListener = touchCancelListener;
+        window.addEventListener('touchmove', touchMoveListener, { passive: false });
+        window.addEventListener('touchend', touchEndListener, { passive: false });
+        window.addEventListener('touchcancel', touchCancelListener, { passive: true });
+        me._bindAbortListeners(workspace, dragNode);
+        window.document.body.style.cursor = 'move';
+      }, DragManager.TOUCH_DRAG_HOLD_MS);
+
+      me._cancelPendingTouchHold = cleanupHold;
+      window.addEventListener('touchstart', onHoldTouchStart, { passive: true });
+      window.addEventListener('touchmove', onHoldTouchMove, { passive: true });
+      window.addEventListener('touchend', cleanupHold, { passive: true });
+      window.addEventListener('touchcancel', cleanupHold, { passive: true });
+      window.addEventListener('blur', cleanupHold);
+    };
+    topic.addEvent('touchstart', touchStartListener);
+  }
+
+  private _bindAbortListeners(workspace: Canvas, dragNode: DragTopic): void {
+    const cancelListener = (cancelEvent: Event) =>
+      this._endDrag(workspace, dragNode, cancelEvent, true);
+    this._cancelListener = cancelListener;
+    window.addEventListener('blur', cancelListener);
+    this._keyDownListener = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key === 'Escape') {
+        cancelListener(keyEvent);
+      }
+    };
+    window.document.addEventListener('keydown', this._keyDownListener);
   }
 
   /**
@@ -146,6 +351,7 @@ class DragManager {
    * document and window listeners are released. Called when the designer is disposed.
    */
   cancel(): void {
+    this._cancelPendingTouchHold?.();
     if (this._cancelListener) {
       this._cancelListener(new Event('cancel'));
     }
@@ -231,10 +437,22 @@ class DragManager {
     $assert(dragNode.isDragTopic, 'dragNode must be an DragTopic');
 
     // Remove all the events.
-    // Both listeners are set when the drag starts, before it can end.
     const { document } = window;
-    document.removeEventListener('mousemove', this._mouseMoveListener!);
-    document.removeEventListener('mouseup', this._mouseUpListener!);
+    if (this._mouseMoveListener) {
+      document.removeEventListener('mousemove', this._mouseMoveListener);
+    }
+    if (this._mouseUpListener) {
+      document.removeEventListener('mouseup', this._mouseUpListener);
+    }
+    if (this._touchMoveListener) {
+      window.removeEventListener('touchmove', this._touchMoveListener);
+    }
+    if (this._touchEndListener) {
+      window.removeEventListener('touchend', this._touchEndListener);
+    }
+    if (this._touchCancelListener) {
+      window.removeEventListener('touchcancel', this._touchCancelListener);
+    }
     if (this._cancelListener) {
       window.removeEventListener('blur', this._cancelListener);
     }
@@ -245,6 +463,9 @@ class DragManager {
     // Help GC
     this._mouseMoveListener = undefined;
     this._mouseUpListener = undefined;
+    this._touchMoveListener = undefined;
+    this._touchEndListener = undefined;
+    this._touchCancelListener = undefined;
     this._cancelListener = undefined;
     this._keyDownListener = undefined;
 

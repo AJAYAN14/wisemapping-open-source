@@ -54,32 +54,37 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe('Topic touch long-press edit & mobile ergonomics', () => {
-  it('opens the inline text editor after a stationary long-press and keeps it open past emulated mouse events', async () => {
+describe('Topic touch long-press drag & mobile ergonomics', () => {
+  it('enters touch drag mode after a stationary long-press without opening inline text edit, and leaves topic unchanged when dropped in place', async () => {
     const harness = await open();
     jest.useFakeTimers();
 
     const topic = harness.topic(3);
     const group = groupOf(topic);
     const cancelPanSpy = jest.spyOn(harness.designer.getWorkSpace(), 'cancelPan');
+    const moveConfirmListener = jest.fn();
+    harness.designer.addEvent('moveConfirm', moveConfirmListener);
 
     group.dispatchEvent(touchEvent('touchstart', [{ clientX: 50, clientY: 60 }]));
     expect(harness.designer.getTextEditor().isActive()).toBe(false);
 
-    jest.advanceTimersByTime(450);
+    jest.advanceTimersByTime(400);
 
     expect(cancelPanSpy).toHaveBeenCalled();
     expect(topic.isOnFocus()).toBe(true);
-    expect(harness.designer.getTextEditor().getActiveTopic()).toBe(topic);
+    expect(harness.designer.getTextEditor().isActive()).toBe(false);
+    expect(topic.isMouseEventsEnabled()).toBe(false);
 
-    // Lifting the finger and synthetic browser mouse events must not dismiss the newly opened editor.
+    // Lifting the finger without moving restores mouse events and does not fire moveConfirm.
     window.dispatchEvent(touchEvent('touchend', []));
     group.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     group.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-    expect(harness.designer.getTextEditor().getActiveTopic()).toBe(topic);
+    expect(harness.designer.getTextEditor().isActive()).toBe(false);
+    expect(topic.isMouseEventsEnabled()).toBe(true);
+    expect(moveConfirmListener).not.toHaveBeenCalled();
   });
 
-  it('cancels long-press edit when the finger moves beyond tolerance (single-finger pan)', async () => {
+  it('cancels long-press drag when the finger moves beyond tolerance (single-finger pan)', async () => {
     const harness = await open();
     jest.useFakeTimers();
 
@@ -91,10 +96,11 @@ describe('Topic touch long-press edit & mobile ergonomics', () => {
     jest.advanceTimersByTime(500);
 
     expect(harness.designer.getTextEditor().isActive()).toBe(false);
+    expect(topic.isMouseEventsEnabled()).toBe(true);
     window.dispatchEvent(touchEvent('touchend', []));
   });
 
-  it('cancels long-press edit when a second finger lands (pinch gesture)', async () => {
+  it('cancels long-press drag when a second finger lands (pinch gesture)', async () => {
     const harness = await open();
     jest.useFakeTimers();
 
@@ -111,7 +117,139 @@ describe('Topic touch long-press edit & mobile ergonomics', () => {
     jest.advanceTimersByTime(500);
 
     expect(harness.designer.getTextEditor().isActive()).toBe(false);
+    expect(topic.isMouseEventsEnabled()).toBe(true);
     window.dispatchEvent(touchEvent('touchend', []));
+  });
+
+  it('suppresses touch-emulated dblclick inline editing while preserving genuine mouse dblclick editing', async () => {
+    const harness = await open();
+    const topic = harness.topic(3);
+    const group = groupOf(topic);
+
+    // Touch interaction followed by browser-synthesized dblclick must not open the editor.
+    group.dispatchEvent(touchEvent('touchstart', [{ clientX: 50, clientY: 60 }]));
+    window.dispatchEvent(touchEvent('touchend', []));
+    group.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    expect(harness.designer.getTextEditor().isActive()).toBe(false);
+
+    // Genuine mouse input clears the touch window and allows dblclick editing.
+    const mouseDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    Object.defineProperty(mouseDown, 'sourceCapabilities', { value: { firesTouchEvents: false } });
+    group.dispatchEvent(mouseDown);
+    group.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    expect(harness.designer.getTextEditor().getActiveTopic()).toBe(topic);
+  });
+
+  it('shows the more-actions button when a topic is selected via touch on a fine-pointer device and hides it for mouse', async () => {
+    const harness = await open();
+    harness.designer.addEvent('contextMenu', jest.fn());
+    const topic = harness.topic(3);
+    const group = groupOf(topic);
+
+    group.dispatchEvent(touchEvent('touchstart', [{ clientX: 50, clientY: 60 }]));
+    window.dispatchEvent(touchEvent('touchend', []));
+    topic.setOnFocus(true);
+
+    const shadow = harness.designer.getSelectionShadows().get(topic) as unknown as {
+      _moreActionsButton?: HTMLButtonElement;
+    };
+    expect(shadow._moreActionsButton?.style.display).toBe('inline-flex');
+
+    const mouseDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    Object.defineProperty(mouseDown, 'sourceCapabilities', { value: { firesTouchEvents: false } });
+    group.dispatchEvent(mouseDown);
+    topic.setOnFocus(false);
+    topic.setOnFocus(true);
+    expect(shadow._moreActionsButton?.style.display).toBe('none');
+  });
+
+  it('requires confirmation before committing a touch drag reparent and keeps the topic unchanged until confirmed', async () => {
+    const harness = await open();
+    jest.useFakeTimers();
+
+    const child = harness.topic(2); // A1, parent is A (1)
+    const targetParent = harness.topic(3); // B
+    const origParent = harness.topic(1);
+    const childGroup = groupOf(child);
+
+    // Map screen coordinates straight to world coordinates in jsdom.
+    jest
+      .spyOn(harness.designer.getWorkSpace().getScreenManager(), 'getWorkspaceMousePosition')
+      .mockImplementation((event: MouseEvent | TouchEvent | PointerEvent) => {
+        const te = event as TouchEvent;
+        const point = te.touches?.[0] ?? te.changedTouches?.[0] ?? (event as MouseEvent);
+        return { x: point.clientX, y: point.clientY };
+      });
+
+    const moveEvents: Array<{
+      topicTitle: string;
+      targetParentTitle?: string;
+      isReparent: boolean;
+      confirm: () => void;
+    }> = [];
+    harness.designer.addEvent('moveConfirm', (payload) => {
+      if (payload) {
+        moveEvents.push(payload);
+      }
+    });
+
+    const targetPos = targetParent.getPosition();
+    const dropClientX = targetPos.x - targetParent.getSize().width / 2 - 20;
+    const dropClientY = targetPos.y;
+
+    // 1. Long-press + drag onto B, then cancel (do not call confirm) -> stays under A.
+    childGroup.dispatchEvent(touchEvent('touchstart', [{ clientX: 350, clientY: -50 }]));
+    jest.advanceTimersByTime(400);
+    window.dispatchEvent(
+      touchEvent('touchmove', [{ clientX: dropClientX, clientY: dropClientY }]),
+    );
+    window.dispatchEvent(
+      touchEvent('touchend', [{ clientX: dropClientX, clientY: dropClientY }]),
+    );
+
+    expect(moveEvents).toHaveLength(1);
+    expect(moveEvents[0]?.isReparent).toBe(true);
+    expect(moveEvents[0]?.topicTitle).toBe('A1');
+    expect(moveEvents[0]?.targetParentTitle).toBe('B');
+    expect(child.getParent()).toBe(origParent);
+
+    // 2. Confirming applies the reparent cleanly onto B.
+    moveEvents[0]!.confirm();
+    expect(child.getParent()).toBe(targetParent);
+  });
+
+  it('commits mouse drags directly without firing moveConfirm', async () => {
+    const harness = await open();
+    const child = harness.topic(2);
+    const targetParent = harness.topic(3);
+    const childGroup = groupOf(child);
+
+    jest
+      .spyOn(harness.designer.getWorkSpace().getScreenManager(), 'getWorkspaceMousePosition')
+      .mockImplementation((event: MouseEvent | TouchEvent | PointerEvent) => {
+        const me = event as MouseEvent;
+        return { x: me.clientX, y: me.clientY };
+      });
+
+    const moveConfirmListener = jest.fn();
+    harness.designer.addEvent('moveConfirm', moveConfirmListener);
+
+    const targetPos = targetParent.getPosition();
+    const dropX = targetPos.x - targetParent.getSize().width / 2 - 20;
+    const dropY = targetPos.y;
+
+    childGroup.dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: 350, clientY: -50 }),
+    );
+    window.document.dispatchEvent(
+      new MouseEvent('mousemove', { bubbles: true, cancelable: true, clientX: dropX, clientY: dropY }),
+    );
+    window.document.dispatchEvent(
+      new MouseEvent('mouseup', { bubbles: true, cancelable: true, clientX: dropX, clientY: dropY }),
+    );
+
+    expect(moveConfirmListener).not.toHaveBeenCalled();
+    expect(child.getParent()).toBe(targetParent);
   });
 
   it('marks touchstart on ShrinkConnector as an object touch so tapping it does not deselect', async () => {

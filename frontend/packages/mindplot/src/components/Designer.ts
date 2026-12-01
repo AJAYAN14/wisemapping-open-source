@@ -70,7 +70,12 @@ import type { ThemeVariant } from './theme/Theme';
 import type ChangeEvent from './layout/ChangeEvent';
 import type { ModelUpdateEvent } from './DesignerUndoManager';
 import HTMLTopicSelected from './HTMLTopicSelected';
-import { hasShortcutModifier, isContextMenuPress } from './util/platform';
+import {
+  hasShortcutModifier,
+  isContextMenuPress,
+  isGenuineMouseEvent,
+  isTouchTriggeredMouseEvent,
+} from './util/platform';
 
 /**
  * The zoom range, in workspace units per screen pixel, shared by setZoom(), zoomIn() (down to
@@ -105,6 +110,16 @@ export type DeleteConfirmEvent = {
   confirm: () => void;
 };
 
+/** The payload of 'moveConfirm': ask the host editor to confirm a touch drag move. */
+export type MoveConfirmEvent = {
+  topicTitle: string;
+  targetParentTitle?: string;
+  isReparent: boolean;
+  isReorder: boolean;
+  isDetach: boolean;
+  confirm: () => void;
+};
+
 /** The payload of 'contextMenu': ask the host editor to render a custom context menu. */
 export type ContextMenuEvent =
   | {
@@ -136,6 +151,7 @@ export type DesignerEvents = {
   featureEdit: FeatureEditEvent;
   imagePreview: ImagePreviewEvent;
   deleteConfirm: DeleteConfirmEvent;
+  moveConfirm: MoveConfirmEvent;
   contextMenu: ContextMenuEvent;
   onfocus: void;
   onblur: void;
@@ -188,9 +204,13 @@ class Designer extends EventDispispatcher<DesignerEvents> {
 
   private _touchTrackListener: (() => void) | undefined;
 
+  private _pointerTrackListener: ((event: PointerEvent) => void) | undefined;
+
   private _contextMouseTrackListener: ((event: MouseEvent) => void) | undefined;
 
   private _lastTouchTimestamp = 0;
+
+  private _lastInputTouch = false;
 
   // Re-lays out the map once a web font finishes loading (see _registerFontLoadRelayout).
   private _fontLoadListener: (() => void) | undefined;
@@ -374,28 +394,50 @@ class Designer extends EventDispispatcher<DesignerEvents> {
     this.getContainer().addEventListener('wheel', this._wheelListener, { passive: false });
   }
 
+  recordTouchInput(): void {
+    this._lastTouchTimestamp = Date.now();
+    this._lastInputTouch = true;
+  }
+
+  recordMouseInput(): void {
+    this._lastTouchTimestamp = 0;
+    this._lastInputTouch = false;
+  }
+
+  isLastInputTouch(): boolean {
+    return this._lastInputTouch;
+  }
+
+  isTouchTriggeredEvent(event: MouseEvent): boolean {
+    return isTouchTriggeredMouseEvent(event, this._lastTouchTimestamp);
+  }
+
   isTouchContextMenu(event: MouseEvent): boolean {
-    const touchAware = event as MouseEvent & {
-      pointerType?: string;
-      sourceCapabilities?: { firesTouchEvents?: boolean };
-    };
-    if (touchAware.pointerType === 'touch' || touchAware.sourceCapabilities?.firesTouchEvents) {
-      return true;
-    }
-    return this._lastTouchTimestamp > 0 && Date.now() - this._lastTouchTimestamp < 1500;
+    return this.isTouchTriggeredEvent(event);
   }
 
   private _registerContextMenuEvents(): void {
     const container = this.getContainer();
     this._touchTrackListener = () => {
-      this._lastTouchTimestamp = Date.now();
+      this.recordTouchInput();
+    };
+    this._pointerTrackListener = (event: PointerEvent) => {
+      if (event.pointerType === 'touch' || event.pointerType === 'pen') {
+        this.recordTouchInput();
+      } else if (event.pointerType === 'mouse') {
+        this.recordMouseInput();
+      }
     };
     this._contextMouseTrackListener = (event: MouseEvent) => {
-      if (event.button === 2 || isContextMenuPress(event)) {
-        this._lastTouchTimestamp = 0;
+      if (isGenuineMouseEvent(event) || event.button === 2 || isContextMenuPress(event)) {
+        this.recordMouseInput();
       }
     };
     container.addEventListener('touchstart', this._touchTrackListener, {
+      capture: true,
+      passive: true,
+    });
+    container.addEventListener('pointerdown', this._pointerTrackListener, {
       capture: true,
       passive: true,
     });
@@ -473,9 +515,59 @@ class Designer extends EventDispispatcher<DesignerEvents> {
     // Also fired when the drag is cancelled (Escape, window blur): the topic must then stay put.
     dragManager.addEvent('enddragging', (_event: MouseEvent, dragTopic: DragTopic) => {
       designerModel.getTopics().forEach((topic) => topic.setMouseEventsEnabled(true));
-      if (!dragTopic.isCancelled()) {
-        dragTopic.applyChanges(workspace);
+      if (dragTopic.isCancelled() || dragTopic.isDraggedTopicRemoved?.()) {
+        return;
       }
+      if (!dragTopic.isTouchDrag?.() || this.listenerCount('moveConfirm') === 0) {
+        dragTopic.applyChanges(workspace);
+        return;
+      }
+
+      const draggedTopic = dragTopic.getDraggedTopic();
+      const origParent = draggedTopic.getOutgoingConnectedTopic();
+      const origOrder = draggedTopic.getOrder();
+      const origPos = draggedTopic.getPosition();
+      const targetParent = dragTopic.isConnected() ? dragTopic.getConnectedToTopic() : undefined;
+      const targetOrder = targetParent ? dragTopic.getOrder() : undefined;
+      const targetPosition = dragTopic.getPosition();
+
+      // No structural, sibling-order, or meaningful free-topic position change: revert silently.
+      if (origParent !== undefined && targetParent === origParent && targetOrder === origOrder) {
+        return;
+      }
+      if (
+        origParent === undefined &&
+        targetParent === undefined &&
+        Math.hypot(targetPosition.x - origPos.x, targetPosition.y - origPos.y) < 1
+      ) {
+        return;
+      }
+
+      const topicTitle = draggedTopic.getText()?.trim() ?? '';
+      const targetParentTitle = targetParent?.getText()?.trim() ?? '';
+      const isReparent = targetParent !== undefined && targetParent !== origParent;
+      const isReorder =
+        targetParent !== undefined && targetParent === origParent && targetOrder !== origOrder;
+      const isDetach = targetParent === undefined && origParent !== undefined;
+
+      this.fireEvent('moveConfirm', {
+        topicTitle,
+        ...(targetParentTitle ? { targetParentTitle } : {}),
+        isReparent,
+        isReorder,
+        isDetach,
+        confirm: () => {
+          if (
+            !this._disposed &&
+            draggedTopic.isInWorkspace() &&
+            (!targetParent || targetParent.isInWorkspace())
+          ) {
+            draggedTopic
+              .getActionDispatcher()
+              .dragTopic(draggedTopic.getId(), targetPosition, targetOrder, targetParent);
+          }
+        },
+      });
     });
 
     return dragManager;
@@ -2363,6 +2455,12 @@ class Designer extends EventDispispatcher<DesignerEvents> {
         capture: true,
       });
       this._touchTrackListener = undefined;
+    }
+    if (this._pointerTrackListener) {
+      this.getContainer().removeEventListener('pointerdown', this._pointerTrackListener, {
+        capture: true,
+      });
+      this._pointerTrackListener = undefined;
     }
     if (this._contextMouseTrackListener) {
       this.getContainer().removeEventListener('mousedown', this._contextMouseTrackListener, {

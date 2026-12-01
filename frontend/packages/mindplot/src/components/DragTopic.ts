@@ -41,6 +41,8 @@ class DragTopic {
 
   private _isCancelled: boolean;
 
+  private _isTouchDrag: boolean;
+
   private _pivot: DragPivot;
 
   // Every workspace has its own pivot (DragTopic.init), handed to the drag topics its DragManager
@@ -54,6 +56,7 @@ class DragTopic {
     this._layoutManager = layoutManger;
     this._isInWorkspace = false;
     this._isCancelled = false;
+    this._isTouchDrag = false;
     this._position = { x: 0, y: 0 };
     // A drag topic built outside a DragManager gets a pivot of its own, on no workspace: no
     // static keeps the pivot of another (possibly disposed) workspace alive.
@@ -62,6 +65,18 @@ class DragTopic {
 
   setOrder(order: number): void {
     this._order = order;
+  }
+
+  getOrder(): number | undefined {
+    return this._order;
+  }
+
+  setTouchDrag(value: boolean): void {
+    this._isTouchDrag = value;
+  }
+
+  isTouchDrag(): boolean {
+    return this._isTouchDrag;
   }
 
   setPosition(x: number, y: number): void {

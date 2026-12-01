@@ -76,6 +76,7 @@ export type {
   DesignerEvents,
   FeatureEditEvent,
   ImagePreviewEvent,
+  MoveConfirmEvent,
 } from './components/Designer';
 export type { ModelUpdateEvent } from './components/DesignerUndoManager';
 export type { LayoutType, OrientationType } from './components/layout/LayoutType';

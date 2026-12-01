@@ -253,6 +253,120 @@
       "value": "该主题包含子节点，删除后将一并移除（可通过撤销恢复）。确定删除吗？"
     }
   ],
+  "confirm-move.confirm": [
+    {
+      "type": 0,
+      "value": "确认移动"
+    }
+  ],
+  "confirm-move.detach-generic": [
+    {
+      "type": 0,
+      "value": "确定将该主题从当前父主题移出吗？"
+    }
+  ],
+  "confirm-move.detach-named": [
+    {
+      "type": 0,
+      "value": "确定将“"
+    },
+    {
+      "type": 1,
+      "value": "topic"
+    },
+    {
+      "type": 0,
+      "value": "”从当前父主题移出吗？"
+    }
+  ],
+  "confirm-move.free-generic": [
+    {
+      "type": 0,
+      "value": "确定将该主题移动到新位置吗？"
+    }
+  ],
+  "confirm-move.free-named": [
+    {
+      "type": 0,
+      "value": "确定将“"
+    },
+    {
+      "type": 1,
+      "value": "topic"
+    },
+    {
+      "type": 0,
+      "value": "”移动到新位置吗？"
+    }
+  ],
+  "confirm-move.reorder-generic": [
+    {
+      "type": 0,
+      "value": "确定将该主题调整到新位置吗？"
+    }
+  ],
+  "confirm-move.reorder-named": [
+    {
+      "type": 0,
+      "value": "确定将“"
+    },
+    {
+      "type": 1,
+      "value": "topic"
+    },
+    {
+      "type": 0,
+      "value": "”调整到这个新位置吗？"
+    }
+  ],
+  "confirm-move.reparent-generic": [
+    {
+      "type": 0,
+      "value": "确定将该主题移动到目标主题下作为子主题吗？"
+    }
+  ],
+  "confirm-move.reparent-named": [
+    {
+      "type": 0,
+      "value": "确定将“"
+    },
+    {
+      "type": 1,
+      "value": "topic"
+    },
+    {
+      "type": 0,
+      "value": "”移动到“"
+    },
+    {
+      "type": 1,
+      "value": "target"
+    },
+    {
+      "type": 0,
+      "value": "”下作为子主题吗？"
+    }
+  ],
+  "confirm-move.reparent-target": [
+    {
+      "type": 0,
+      "value": "确定将该主题移动到“"
+    },
+    {
+      "type": 1,
+      "value": "target"
+    },
+    {
+      "type": 0,
+      "value": "”下作为子主题吗？"
+    }
+  ],
+  "confirm-move.title": [
+    {
+      "type": 0,
+      "value": "确认移动主题？"
+    }
+  ],
   "editor-panel.link-panel-title": [
     {
       "type": 0,

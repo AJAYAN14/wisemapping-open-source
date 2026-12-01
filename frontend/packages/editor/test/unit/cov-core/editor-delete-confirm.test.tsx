@@ -21,7 +21,7 @@
  */
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import type { DeleteConfirmEvent } from '@wisemapping/mindplot';
+import type { DeleteConfirmEvent, MoveConfirmEvent } from '@wisemapping/mindplot';
 import Editor from '../../../src/components';
 import Capability from '../../../src/classes/action/capability';
 import type Model from '../../../src/classes/model/editor';
@@ -56,50 +56,58 @@ jest.mock('../../../src/hooks/useCanvasViewportInsets', () => ({
   useCanvasViewportInsets: jest.fn(),
 }));
 
+const renderEditorWithDesigner = () => {
+  const listeners: Record<string, Array<(payload: unknown) => void>> = {};
+  const designer = {
+    initializeThemeVariant: jest.fn(),
+    setThemeVariant: jest.fn(),
+    getWidgetManager: () => ({ addHander: jest.fn() }),
+    addEvent: jest.fn((type: string, fn: (payload: unknown) => void) => {
+      listeners[type] = [...(listeners[type] ?? []), fn];
+    }),
+    removeEvent: jest.fn((type: string, fn: (payload: unknown) => void) => {
+      listeners[type] = (listeners[type] ?? []).filter((item) => item !== fn);
+    }),
+  };
+  const model = {
+    isMapLoadded: () => true,
+    getDesigner: () => designer,
+  } as unknown as Model;
+  const mapInfo = {
+    getTitle: () => 'Map',
+    isLocked: () => false,
+  } as unknown as MapInfo;
+  const config: EditorConfiguration = {
+    model,
+    mindplotRef: { current: null },
+    mapInfo,
+    capability: new Capability('edition-owner', false),
+    options: {
+      mode: 'edition-owner',
+      locale: 'en',
+      enableKeyboardEvents: true,
+      enableAppBar: false,
+    },
+  };
+
+  render(
+    <Editor config={config} onAction={jest.fn()} themeVariantStorage={createThemeStorage()} />,
+  );
+
+  return {
+    fireEventPayload: <T,>(type: string, payload: T) => {
+      act(() => {
+        (listeners[type] ?? []).forEach((fn) => fn(payload));
+      });
+    },
+  };
+};
+
 describe('Editor deleteConfirm integration', () => {
   it('opens ConfirmDeleteDialog on designer deleteConfirm events for all selection shapes', () => {
-    const listeners: Record<string, Array<(payload: unknown) => void>> = {};
-    const designer = {
-      initializeThemeVariant: jest.fn(),
-      setThemeVariant: jest.fn(),
-      getWidgetManager: () => ({ addHander: jest.fn() }),
-      addEvent: jest.fn((type: string, fn: (payload: unknown) => void) => {
-        listeners[type] = [...(listeners[type] ?? []), fn];
-      }),
-      removeEvent: jest.fn((type: string, fn: (payload: unknown) => void) => {
-        listeners[type] = (listeners[type] ?? []).filter((item) => item !== fn);
-      }),
-    };
-    const model = {
-      isMapLoadded: () => true,
-      getDesigner: () => designer,
-    } as unknown as Model;
-    const mapInfo = {
-      getTitle: () => 'Map',
-      isLocked: () => false,
-    } as unknown as MapInfo;
-    const config: EditorConfiguration = {
-      model,
-      mindplotRef: { current: null },
-      mapInfo,
-      capability: new Capability('edition-owner', false),
-      options: {
-        mode: 'edition-owner',
-        locale: 'en',
-        enableKeyboardEvents: true,
-        enableAppBar: false,
-      },
-    };
-
-    render(
-      <Editor config={config} onAction={jest.fn()} themeVariantStorage={createThemeStorage()} />,
-    );
-
-    const fireDeleteConfirm = (payload: DeleteConfirmEvent) => {
-      act(() => {
-        (listeners['deleteConfirm'] ?? []).forEach((fn) => fn(payload));
-      });
-    };
+    const { fireEventPayload } = renderEditorWithDesigner();
+    const fireDeleteConfirm = (payload: DeleteConfirmEvent) =>
+      fireEventPayload('deleteConfirm', payload);
 
     const confirmTopic = jest.fn();
     fireDeleteConfirm({
@@ -176,5 +184,63 @@ describe('Editor deleteConfirm integration', () => {
     });
     fireEvent.click(screen.getByTestId('confirm-delete-submit'));
     expect(confirmRel).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens ConfirmMoveDialog on designer moveConfirm events and only commits when confirmed', () => {
+    const { fireEventPayload } = renderEditorWithDesigner();
+    const fireMoveConfirm = (payload: MoveConfirmEvent) =>
+      fireEventPayload('moveConfirm', payload);
+
+    const cancelReparent = jest.fn();
+    fireMoveConfirm({
+      topicTitle: 'Child A',
+      targetParentTitle: 'Parent B',
+      isReparent: true,
+      isReorder: false,
+      isDetach: false,
+      confirm: cancelReparent,
+    });
+    expect(screen.getByTestId('confirm-move-dialog')).toBeInTheDocument();
+    expect(screen.getByText(/Child A/)).toBeInTheDocument();
+    expect(screen.getByText(/Parent B/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('confirm-move-cancel'));
+    expect(cancelReparent).not.toHaveBeenCalled();
+
+    const confirmReparent = jest.fn();
+    fireMoveConfirm({
+      topicTitle: 'Child A',
+      targetParentTitle: 'Parent B',
+      isReparent: true,
+      isReorder: false,
+      isDetach: false,
+      confirm: confirmReparent,
+    });
+    fireEvent.click(screen.getByTestId('confirm-move-submit'));
+    expect(confirmReparent).toHaveBeenCalledTimes(1);
+
+    const confirmReorder = jest.fn();
+    fireMoveConfirm({
+      topicTitle: 'Sibling 1',
+      targetParentTitle: 'Root',
+      isReparent: false,
+      isReorder: true,
+      isDetach: false,
+      confirm: confirmReorder,
+    });
+    expect(screen.getByText(/Sibling 1/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('confirm-move-submit'));
+    expect(confirmReorder).toHaveBeenCalledTimes(1);
+
+    const confirmDetach = jest.fn();
+    fireMoveConfirm({
+      topicTitle: 'Detached',
+      isReparent: false,
+      isReorder: false,
+      isDetach: true,
+      confirm: confirmDetach,
+    });
+    expect(screen.getByText(/Detached/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('confirm-move-cancel'));
+    expect(confirmDetach).not.toHaveBeenCalled();
   });
 });

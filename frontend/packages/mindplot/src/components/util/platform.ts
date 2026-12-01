@@ -55,3 +55,43 @@ export function hasShortcutModifier(event: Pick<MouseEvent, 'ctrlKey' | 'metaKey
 export function isContextMenuPress(event: Pick<MouseEvent, 'button' | 'ctrlKey'>): boolean {
   return event.button === 2 || (event.button === 0 && event.ctrlKey && isMacPlatform());
 }
+
+type TouchAwareMouseEvent = MouseEvent & {
+  pointerType?: string;
+  sourceCapabilities?: { firesTouchEvents?: boolean };
+};
+
+/**
+ * True when a mouse/click/contextmenu event was synthesized from touch or pen input rather than
+ * coming from a physical mouse.
+ */
+export function isTouchTriggeredMouseEvent(
+  event: MouseEvent,
+  lastTouchTimestamp: number,
+  windowMs = 1500,
+): boolean {
+  const touchAware = event as TouchAwareMouseEvent;
+  if (touchAware.pointerType === 'touch' || touchAware.pointerType === 'pen') {
+    return true;
+  }
+  if (touchAware.sourceCapabilities?.firesTouchEvents) {
+    return true;
+  }
+  return lastTouchTimestamp > 0 && Date.now() - lastTouchTimestamp < windowMs;
+}
+
+/**
+ * True when an event is demonstrably from a real mouse (explicit `pointerType === 'mouse'` or
+ * Chrome `sourceCapabilities.firesTouchEvents === false`). Synthetic `new MouseEvent(...)` in tests
+ * omits both properties and returns false so test touch windows are preserved.
+ */
+export function isGenuineMouseEvent(event: Event): boolean {
+  const touchAware = event as TouchAwareMouseEvent;
+  if (touchAware.pointerType === 'mouse') {
+    return true;
+  }
+  if (touchAware.pointerType === 'touch' || touchAware.pointerType === 'pen') {
+    return false;
+  }
+  return touchAware.sourceCapabilities?.firesTouchEvents === false;
+}

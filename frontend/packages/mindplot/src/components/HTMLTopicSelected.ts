@@ -1137,7 +1137,8 @@ class HTMLTopicSelected {
     visualScale = this.getVisualScale(),
   ): void {
     const canOpenMenu =
-      isTouchOrMobileDevice() &&
+      (isTouchOrMobileDevice() ||
+        (this.withTopic((topic) => topic.getDesigner()?.isLastInputTouch()) ?? false)) &&
       (this.withTopic((topic) => (topic.getDesigner()?.listenerCount('contextMenu') ?? 0) > 0) ??
         false);
 

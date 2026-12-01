@@ -6,6 +6,19 @@
 
 ---
 
+## Latest Fixes (Touch Long-Press Drag & Move Confirmation)
+
+- **Touch vs. Mouse Input Separation (`platform.ts`, `Topic.ts`, `Designer.ts`, `HTMLTopicSelected.ts`)**:
+  - Added `isTouchTriggeredMouseEvent` and `isGenuineMouseEvent` in `platform.ts`, plus per-interaction `recordTouchInput()` / `recordMouseInput()` / `isLastInputTouch()` tracking in `Designer.ts` (`touchstart` & `pointerdown` capture listeners).
+  - Removed the 420ms stationary long-press-to-edit timer from `Topic.ts` and suppressed touch-emulated `dblclick` inline text editing, while preserving genuine mouse `dblclick` and `F2` / typing on desktop. Touch users edit topic text explicitly via the `···` context menu or bottom toolbar Edit button.
+  - Updated `HTMLTopicSelected.updateMoreActionsButton()` so tapping a topic with touch on a 2-in-1 / fine-pointer device (`isLastInputTouch()`) also surfaces the `···` menu button (`编辑`).
+- **Touch Long-Press Topic Drag & Confirmation Dialog (`DragManager.ts`, `DragTopic.ts`, `Designer.ts`, `confirm-delete-dialog/index.tsx`, `editor/src/components/index.tsx`)**:
+  - Added stationary long-press (`350ms`, `10px` movement tolerance) touch dragging in `DragManager.add()`, cancelling any pending `Canvas` single-finger pan via `workspace.cancelPan()`, suppressing post-drag emulated mouse events, and requiring actual drag movement (`>= 6px`) before evaluating `DragConnector` targets so holding & releasing in place never detaches or triggers a prompt.
+  - Added `moveConfirm` event (`MoveConfirmEvent`) on `Designer`: touch drags snapshot the drop target synchronously at drop time, silently revert when no parent/order/meaningful position change occurs, and open `confirm-move-dialog` (reusing `ConfirmDeleteDialog` with `tone="primary"` and `OpenWithRoundedIcon`) so moves only commit after explicit user confirmation.
+  - **Edge Cases / Review Notes**: Cross-viewport dragging still requires panning before dragging (no edge auto-scroll yet); adding a "Move to..." picker in `mindmap-context-menu` remains an optional future enhancement.
+
+---
+
 ## Latest Fixes (Right-Expanding `logic` Default & Multi-Layout Switcher, v6.2.1)
 
 - **Added Single-Side Right-Expanding `logic` Layout (`mindplot`, `editor`, `webapp`, `api`)**:
