@@ -180,36 +180,49 @@ class OriginalLayout {
     heightById: Map<number, number>,
     hasSiblings: boolean,
   ): number {
-    let offset = 0;
+    // Center-connected topics (boxed shapes and image cards) attach lines at their vertical
+    // center, so they stay centered inside their allocated branch band without vertical drift.
+    if (node.getAlign() !== 'bottom' || child.getAlign() !== 'bottom') {
+      return 0;
+    }
 
     const nodeHeight = node.getSize().height;
     const childHeight = child.getSize().height;
+    const childId = child.getId();
+    const isSinglePath = this._treeSet.hasSinglePathToSingleLeaf(child);
 
     // The start of a sub-branch: a child with siblings and a single child of its own.
     const isStartOfSubBranch = hasSiblings && this._treeSet.getChildren(child).length === 1;
     if (isStartOfSubBranch && OriginalLayout._branchIsTaller(child, heightById)) {
-      if (this._treeSet.hasSinglePathToSingleLeaf(child)) {
-        offset =
-          heightById.get(child.getId())! / 2 -
-          (childHeight + child.getSorter().getVerticalPadding() * 2) / 2;
-      } else {
-        offset = this._treeSet.isLeaf(child) ? 0 : -(childHeight - nodeHeight) / 2;
+      if (isSinglePath) {
+        return (
+          heightById.get(childId)! / 2 -
+          (childHeight + child.getSorter().getVerticalPadding() * 2) / 2
+        );
       }
-    } else if (nodeHeight > childHeight) {
-      if (hasSiblings) {
-        offset = 0;
-      } else {
-        offset = nodeHeight / 2 - childHeight / 2;
-      }
-    } else if (childHeight > nodeHeight) {
-      if (hasSiblings) {
-        offset = 0;
-      } else {
-        offset = -(childHeight / 2 - nodeHeight / 2);
-      }
+      // A branching subtree occupies its full heightById band centered on child; shifting it
+      // would push its descendants out of the band into an adjacent sibling branch.
+      return 0;
     }
 
-    return offset;
+    if (hasSiblings) {
+      return 0;
+    }
+
+    const desired = nodeHeight / 2 - childHeight / 2;
+    if (desired === 0 || isSinglePath) {
+      return desired;
+    }
+
+    // Clamp branching single-child shifts within node's allocated vertical band so descendants
+    // cannot overflow into sibling branches of node's ancestors.
+    const nodeBand = heightById.get(node.getId());
+    const childBand = heightById.get(childId);
+    if (nodeBand === undefined || childBand === undefined || node.areChildrenShrunken()) {
+      return desired;
+    }
+    const slack = Math.max(0, (nodeBand - childBand) / 2);
+    return Math.max(-slack, Math.min(slack, desired));
   }
 
   static _branchIsTaller(node: Node, heightById: Map<number, number>): boolean {

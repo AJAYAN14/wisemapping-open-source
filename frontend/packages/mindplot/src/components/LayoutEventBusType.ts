@@ -20,9 +20,11 @@ import type NodeModel from './model/NodeModel';
 import type PositionType from './PositionType';
 import type SizeType from './SizeType';
 
+export type LayoutAlignment = 'center' | 'bottom';
+
 /** The events of the layout bus and their payloads. Topics send their model, not themselves. */
 export type LayoutEvents = {
-  topicResize: { node: NodeModel; size: SizeType };
+  topicResize: { node: NodeModel; size: SizeType; align?: LayoutAlignment };
   topicMoved: { node: NodeModel; position: PositionType };
   forceLayout: void;
   childShrinked: NodeModel;

@@ -29,6 +29,7 @@ import type LayoutEventType from './LayoutEventType';
 import type { SorterPrediction } from './ChildrenSorterStrategy';
 
 import type { LayoutType, OrientationType } from './LayoutType';
+import type { LayoutAlignment } from '../LayoutEventBusType';
 
 /** The events of the layout manager: 'change' sends each node the layout moved. */
 type LayoutManagerEvents = Record<LayoutEventType, ChangeEvent>;
@@ -46,6 +47,7 @@ type NodeView = Omit<
   | 'resetOrderState'
   | 'resetFreeState'
   | 'setSize'
+  | 'setAlign'
   | 'setFreeDisplacement'
   | 'setPosition'
   | 'setSorter'
@@ -111,7 +113,7 @@ class LayoutManager extends EventDispispatcher<LayoutManagerEvents> {
     return this._mindmapLayout;
   }
 
-  updateNodeSize(id: number, size: SizeType): void {
+  updateNodeSize(id: number, size: SizeType, align?: LayoutAlignment): void {
     $assert(typeof id === 'number', 'id can not be null');
 
     const node = this._treeSet.find(id);
@@ -119,6 +121,10 @@ class LayoutManager extends EventDispispatcher<LayoutManagerEvents> {
     node.setSize(size);
     // Node.setSize ignores a change of half a pixel or less: the layout would not see it either.
     if (node.getSize() !== before) {
+      this._changedSinceLayout = true;
+    }
+    if (align !== undefined && node.getAlign() !== align) {
+      node.setAlign(align);
       this._changedSinceLayout = true;
     }
   }

@@ -19,6 +19,7 @@ import { $assert } from '../util/assert';
 import type PositionType from '../PositionType';
 import type SizeType from '../SizeType';
 import type ChildrenSorterStrategy from './ChildrenSorterStrategy';
+import type { LayoutAlignment } from '../LayoutEventBusType';
 
 /** The properties of a layout node, by key. Position and size are always set (constructor). */
 type NodeProps = {
@@ -27,6 +28,7 @@ type NodeProps = {
   size: SizeType;
   freeDisplacement: PositionType;
   shrink: boolean;
+  align: LayoutAlignment;
 };
 type NodeKey = keyof NodeProps;
 type PropertyState<V> = {
@@ -64,11 +66,13 @@ class Node {
       size: unset(),
       freeDisplacement: unset(),
       shrink: unset(),
+      align: unset(),
     };
 
     this.setSize(size);
     this.setPosition(position);
     this.setShrunken(false);
+    this.setAlign('bottom');
   }
 
   getId(): number {
@@ -85,6 +89,14 @@ class Node {
 
   areChildrenShrunken(): boolean {
     return Boolean(this.getProperty('shrink'));
+  }
+
+  setAlign(align: LayoutAlignment): void {
+    this.setProperty('align', align);
+  }
+
+  getAlign(): LayoutAlignment {
+    return this.getProperty('align') ?? 'bottom';
   }
 
   /**

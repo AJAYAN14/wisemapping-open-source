@@ -136,6 +136,8 @@ abstract class Topic extends NodeGraph {
     | { shapeChanged: boolean; theme: Theme; hasText: boolean }
     | undefined;
 
+  private _lastLayoutAlign: 'center' | 'bottom' | undefined;
+
   constructor(
     model: NodeModel,
     options: NodeOption,
@@ -1356,6 +1358,10 @@ abstract class Topic extends NodeGraph {
     }
   }
 
+  getLayoutAlignment(): 'center' | 'bottom' {
+    return !this.isCentralTopic() && this.getShapeType() === 'line' ? 'bottom' : 'center';
+  }
+
   override setSize(size: SizeType, force?: boolean): void {
     // A failed measurement (NaN or infinite) would be seen as a change on every redraw
     // (NaN !== NaN): keep the previous size instead.
@@ -1375,7 +1381,9 @@ abstract class Topic extends NodeGraph {
     const oldSize = this.getSize();
     const hasSizeChanged =
       oldSize.width !== roundedSize.width || oldSize.height !== roundedSize.height;
-    if (hasSizeChanged || force) {
+    const align = this.getLayoutAlignment();
+    const hasAlignChanged = this._lastLayoutAlign !== align;
+    if (hasSizeChanged || hasAlignChanged || force) {
       super.setSize(roundedSize);
 
       const outerShape = this.getOuterShape();
@@ -1386,10 +1394,12 @@ abstract class Topic extends NodeGraph {
       // Update the figure position(ej: central topic must be centered) and children position.
       this.updatePositionOnChangeSize();
 
-      if (hasSizeChanged) {
+      if (hasSizeChanged || hasAlignChanged) {
+        this._lastLayoutAlign = align;
         this.getLayoutEventBus().fireEvent('topicResize', {
           node: this.getModel(),
           size: roundedSize,
+          align,
         });
       }
     }

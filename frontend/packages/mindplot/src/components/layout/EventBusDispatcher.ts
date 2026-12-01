@@ -20,7 +20,7 @@ import type INodeModel from '../model/INodeModel';
 import type SizeType from '../SizeType';
 import type LayoutEventBus from './LayoutEventBus';
 import type LayoutManager from './LayoutManager';
-import type { LayoutEventBusType, LayoutEvents } from '../LayoutEventBusType';
+import type { LayoutAlignment, LayoutEventBusType, LayoutEvents } from '../LayoutEventBusType';
 
 class EventBusDispatcher {
   private _layoutManager: LayoutManager | undefined;
@@ -122,8 +122,8 @@ class EventBusDispatcher {
     }
   }
 
-  private _topicResizeEvent(args: { node: INodeModel; size: SizeType }) {
-    this.getLayoutManager().updateNodeSize(args.node.getId(), args.size);
+  private _topicResizeEvent(args: { node: INodeModel; size: SizeType; align?: LayoutAlignment }) {
+    this.getLayoutManager().updateNodeSize(args.node.getId(), args.size, args.align);
   }
 
   private _topicMoved(args: { node: INodeModel; position: PositionType }) {
