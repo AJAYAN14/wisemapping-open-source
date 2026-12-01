@@ -16,6 +16,9 @@ describe('API Contract Tests (/api/restful/*)', () => {
   beforeEach(async () => {
     process.env.JWT_SECRET = TEST_JWT_SECRET;
     delete process.env.ALLOWED_EMAIL;
+    delete process.env.SUPABASE_URL;
+    delete process.env.SUPABASE_ANON_KEY;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     repo = new InMemoryMindmapRepo();
     handler = createApiHandler({ repo });
     authToken = await signTestJwt();

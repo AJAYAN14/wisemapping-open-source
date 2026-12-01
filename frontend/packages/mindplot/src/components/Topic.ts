@@ -132,7 +132,9 @@ abstract class Topic extends NodeGraph {
 
   private _outerHaloSuppressed = false;
 
-  private _pendingBatchRedraw: { shapeChanged: boolean; theme: Theme } | undefined;
+  private _pendingBatchRedraw:
+    | { shapeChanged: boolean; theme: Theme; hasText: boolean }
+    | undefined;
 
   constructor(
     model: NodeModel,
@@ -686,11 +688,33 @@ abstract class Topic extends NodeGraph {
     });
   }
 
+  /**
+   * Whether the topic has any content of its own besides its text: a raster image, an
+   * emoji, a gallery SVG icon, a note or a link. A topic with content of its own shows
+   * no theme default label when its text is empty: the label ("Subtopic" and friends)
+   * is the hint of an empty topic, it is not content. Only a completely empty topic
+   * shows it.
+   */
+  hasUserContent(model = this.getModel()): boolean {
+    return (
+      Boolean(this.getImageUrl()) ||
+      this._imageEmojiFeature.hasEmoji() ||
+      this._imageSVGFeature.hasSVG() ||
+      model.findFeatureByType('note').length > 0 ||
+      model.findFeatureByType('link').length > 0
+    );
+  }
+
   getText(): string {
     const model = this.getModel();
     const theme = ThemeFactory.create(model, this.getThemeVariant());
 
     const text = model.getText();
+    // A topic with content of its own shows no theme default label when its text is
+    // empty: the text can be deleted freely, the content stays on its own.
+    if (!text && this.hasUserContent(model)) {
+      return '';
+    }
     return text || theme.getText(this);
   }
 
@@ -1568,6 +1592,7 @@ abstract class Topic extends NodeGraph {
           false,
           pending.shapeChanged,
           pending.theme,
+          pending.hasText,
           true,
         ),
       );
@@ -1633,13 +1658,19 @@ abstract class Topic extends NodeGraph {
   private redrawInPass(variant: ThemeVariant, redrawChildren: boolean): void {
     const prepared = this.prepareRedrawInPass(variant);
     if (prepared) {
-      this.completeRedrawInPass(variant, redrawChildren, prepared.shapeChanged, prepared.theme);
+      this.completeRedrawInPass(
+        variant,
+        redrawChildren,
+        prepared.shapeChanged,
+        prepared.theme,
+        prepared.hasText,
+      );
     }
   }
 
   private prepareRedrawInPass(
     variant: ThemeVariant,
-  ): { shapeChanged: boolean; theme: Theme } | undefined {
+  ): { shapeChanged: boolean; theme: Theme; hasText: boolean } | undefined {
     if (!this._isInWorkspace) {
       return undefined;
     }
@@ -1672,7 +1703,7 @@ abstract class Topic extends NodeGraph {
     const outerShape = this.getOuterShape();
     this.applyOuterHaloStyle(theme, outerShape, this.isOnFocus());
 
-    return { shapeChanged, theme };
+    return { shapeChanged, theme, hasText: text.length > 0 };
   }
 
   private completeRedrawInPass(
@@ -1680,14 +1711,15 @@ abstract class Topic extends NodeGraph {
     redrawChildren: boolean,
     shapeChanged: boolean,
     theme: Theme,
+    hasText: boolean,
     skipChildrenRedraw = false,
   ): void {
     if (this._isInWorkspace) {
       const textShape = this.getOrBuildTextShape();
       // Calculate topic size and adjust elements. The text is measured once: the font
       // height is the height of one of its lines (Text.getFontHeight) ...
-      const { width: textWidth, height: textHeight } = textShape.measure();
-      const fontHeight = textHeight / textShape.getLineCount();
+      const { width: measuredTextWidth, height: measuredTextHeight } = textShape.measure();
+      const fontHeight = measuredTextHeight / textShape.getLineCount();
       this._measuredFontHeight = fontHeight;
       const padding = theme.getInnerPadding(this);
 
@@ -1696,12 +1728,20 @@ abstract class Topic extends NodeGraph {
       const iconHeight = ICON_SCALING_FACTOR * fontHeight;
       iconGroup.seIconSize(iconHeight, iconHeight);
 
+      // The text row: a topic with content of its own shows no theme default label
+      // when its text is empty, so it has no text row at all -- unless feature icons
+      // (a note, a link) still need one: the row keeps a line of height for them, the
+      // icons center in it as they do next to the text.
+      const iconGroupWith = iconGroup.getSize().width;
+      const hasTextRow = hasText || iconGroupWith > 0;
+      const textWidth = hasText ? measuredTextWidth : 0;
+      const textHeight = hasTextRow ? measuredTextHeight : 0;
+
       // Calculate size and adjust ...
       let topicHeight = textHeight + padding * 2;
 
       // Default horizontal layout
       const textIconSpacing = fontHeight / 50;
-      const iconGroupWith = iconGroup.getSize().width;
       let topicWith = iconGroupWith + 2 * textIconSpacing + textWidth + padding * 2;
 
       // Handle raster image support
@@ -1755,7 +1795,11 @@ abstract class Topic extends NodeGraph {
 
       if (hasImage) {
         topicWith = Math.max(imgWidth + cardPaddingX * 2, textWidth + cardPaddingX * 2);
-        topicHeight = imgHeight + textHeight + cardPaddingY * 2 + imgTextGap;
+        // A card without a text row wraps the image alone: no row under the image, not
+        // even the gap between the image and the text.
+        topicHeight = hasTextRow
+          ? imgHeight + textHeight + cardPaddingY * 2 + imgTextGap
+          : imgHeight + cardPaddingY * 2;
       } else if (hasEmoji) {
         // Calculate emoji dimensions and adjust topic size
         const emojiDimensions = this._imageEmojiFeature.calculateEmojiDimensions();

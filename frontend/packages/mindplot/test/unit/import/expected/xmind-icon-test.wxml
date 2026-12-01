@@ -1,35 +1,35 @@
-<map name="xmind-icon-test" theme="prism" layout="mindmap" version="tango">
+<map name="xmind-icon-test" layout="logic" version="tango">
     <topic central="true" text="Icon Test Map" id="1">
-        <topic position="200,0" order="0" text="Priority Icons" shape="line" id="2">
+        <topic position="200,0" order="0" text="Priority Icons" shape="rounded rectangle" id="2">
             <eicon id="🔴"/>
-            <topic position="200,0" order="0" text="Priority 2" shape="line" id="3">
+            <topic position="200,0" order="0" text="Priority 2" shape="rounded rectangle" id="3">
                 <eicon id="🟡"/>
             </topic>
-            <topic position="-200,0" order="1" text="Priority 3" shape="line" id="4">
+            <topic position="300,75" order="1" text="Priority 3" shape="rounded rectangle" id="4">
                 <eicon id="🟢"/>
             </topic>
         </topic>
-        <topic position="-200,0" order="1" text="Star Rating" shape="line" id="5">
+        <topic position="300,75" order="1" text="Star Rating" shape="rounded rectangle" id="5">
             <eicon id="⭐"/>
         </topic>
-        <topic position="300,75" order="2" text="Task Management" shape="line" id="6">
+        <topic position="400,150" order="2" text="Task Management" shape="rounded rectangle" id="6">
             <icon id="task_100"/>
-            <topic position="200,0" order="0" text="In Progress" shape="line" id="7">
+            <topic position="200,0" order="0" text="In Progress" shape="rounded rectangle" id="7">
                 <icon id="task_0"/>
             </topic>
         </topic>
-        <topic position="-300,75" order="3" text="Emotions" shape="line" id="8">
+        <topic position="500,225" order="3" text="Emotions" shape="rounded rectangle" id="8">
             <eicon id="🙂"/>
-            <topic position="200,0" order="0" text="Happy" shape="line" id="9">
+            <topic position="200,0" order="0" text="Happy" shape="rounded rectangle" id="9">
                 <eicon id="😆"/>
             </topic>
-            <topic position="-200,0" order="1" text="Thinking" shape="line" id="10">
+            <topic position="300,75" order="1" text="Thinking" shape="rounded rectangle" id="10">
                 <eicon id="💡"/>
             </topic>
         </topic>
-        <topic position="400,150" order="4" text="Technology" shape="line" id="11">
+        <topic position="600,300" order="4" text="Technology" shape="rounded rectangle" id="11">
             <eicon id="💻"/>
-            <topic position="200,0" order="0" text="Mobile" shape="line" id="12">
+            <topic position="200,0" order="0" text="Mobile" shape="rounded rectangle" id="12">
                 <eicon id="📱"/>
             </topic>
         </topic>

@@ -78,13 +78,13 @@ describe('MindManager 8 file (blumind-mm8)', () => {
     ]);
   });
 
-  test('main topics are on the side of their Offset: the smiley topic is on the left', async () => {
+  test('main topics are imported onto the right in document order (logic layout)', async () => {
     const mindmap = await importReal('blumind-mm8');
     const [noted, plain, smiley] = centralOf(mindmap).getChildren();
 
-    expect([side(noted!), side(plain!), side(smiley!)]).toEqual([1, 1, -1]);
-    // Right side orders are even and continuous, left side ones odd.
-    expect([noted!.getOrder(), plain!.getOrder(), smiley!.getOrder()]).toEqual([0, 2, 1]);
+    expect(mindmap.getLayout()).toBe('logic');
+    expect([side(noted!), side(plain!), side(smiley!)]).toEqual([1, 1, 1]);
+    expect([noted!.getOrder(), plain!.getOrder(), smiley!.getOrder()]).toEqual([0, 1, 2]);
   });
 
   test('imports the note, the icons and the relationship', async () => {
@@ -137,7 +137,7 @@ describe('MindManager 2017 file (mmap2json-2017)', () => {
     const [b, c] = centralOf(mindmap).getChildren();
 
     expect([side(b!), side(c!)]).toEqual([1, 1]);
-    expect([b!.getOrder(), c!.getOrder()]).toEqual([0, 2]);
+    expect([b!.getOrder(), c!.getOrder()]).toEqual([0, 1]);
     expect(b!.getPosition()).not.toEqual(c!.getPosition());
     // The Offset is a layout hint, not a position: B is above C, as in SubTopics.
     expect(b!.getPosition()!.y).toBeLessThan(c!.getPosition()!.y);
@@ -197,13 +197,17 @@ describe('MindManager 23 file (mindm-test-dom-mm23)', () => {
     }
   });
 
-  test('main topics on the right in document order, on the left clockwise', async () => {
+  test('main topics are placed on the right in document order', async () => {
     const mindmap = await importReal('mindm-test-dom-mm23');
     const main = centralOf(mindmap).getChildren();
     const orderOf = (text: string) => main.find((node) => node.getText() === text)!.getOrder();
 
-    expect(['1', '3', '5'].map(orderOf)).toEqual([0, 2, 4]);
-    expect(['Main Topic', '6', '2', '4'].map(orderOf)).toEqual([1, 3, 5, 7]);
+    expect(mindmap.getLayout()).toBe('logic');
+    expect(main.map(side)).toEqual(main.map(() => 1));
+    expect(main.map((node) => node.getOrder())).toEqual(main.map((_, index) => index));
+    expect(['1', '4', '2', '3', '5', '6', 'Main Topic'].map(orderOf)).toEqual([
+      0, 1, 2, 3, 4, 5, 6,
+    ]);
   });
 
   test('imports the relationships with the default colour and an arrow at the end', async () => {

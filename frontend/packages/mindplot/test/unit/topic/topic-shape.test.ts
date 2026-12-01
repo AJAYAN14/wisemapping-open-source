@@ -23,13 +23,13 @@ beforeAll(() => {
   stubSvgMeasurement();
 });
 
-describe('Topic.updateTopicShape for line topics', () => {
-  it('reports the line type, so a redraw keeps the same inner shape', () => {
+describe('Topic.updateTopicShape for the default topic shape', () => {
+  it('reports the default shape type, so a redraw keeps the same inner shape', () => {
     const { child } = buildTopics();
-    expect(child.getShapeType()).toBe('line');
+    expect(child.getShapeType()).toBe('rounded rectangle');
 
     const innerShape = child.getInnerShape();
-    expect(innerShape.getShapeType()).toBe('line');
+    expect(innerShape.getShapeType()).toBe('rounded rectangle');
 
     expect(child.updateTopicShape()).toBe(false);
     child.redraw(child.getThemeVariant(), false);

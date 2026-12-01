@@ -780,7 +780,7 @@ describe('MindManagerImporter collapsed topics', () => {
   });
 });
 
-describe('MindManagerImporter growth direction of the main topics', () => {
+describe('MindManagerImporter logic layout and main topic placement', () => {
   const mains = ['M1', 'M2', 'M3', 'M4']
     .map((text) => `<ap:Topic OId="${text}"><ap:Text PlainText="${text}"/></ap:Topic>`)
     .join('');
@@ -799,42 +799,16 @@ describe('MindManagerImporter growth direction of the main topics', () => {
       .getChildren()
       .map((node) => node.getOrder()!);
 
-  test('Right puts every main topic on the right', async () => {
-    const mindmap = loadMindmap(
-      await new MindManagerImporter(schemaMap(mains, styleGroup('Right'))).import('test'),
-    );
-
-    expect(sides(mindmap)).toEqual([1, 1, 1, 1]);
-    expect(orders(mindmap)).toEqual([0, 2, 4, 6]);
-  });
-
-  test('Left puts every main topic on the left', async () => {
-    const mindmap = loadMindmap(
-      await new MindManagerImporter(schemaMap(mains, styleGroup('Left'))).import('test'),
-    );
-
-    expect(sides(mindmap)).toEqual([-1, -1, -1, -1]);
-    expect(orders(mindmap)).toEqual([1, 3, 5, 7]);
-  });
-
-  test('the SubTopicsShape of the central topic overrides the StyleGroup', async () => {
-    const xml = schemaMap(mains, styleGroup('LeftAndRight')).replace(
-      '<ap:Text PlainText="Central"/>',
-      '<ap:Text PlainText="Central"/><ap:SubTopicsShape SubTopicsGrowthDirection="urn:mindjet:Right"/>',
-    );
-
-    const mindmap = loadMindmap(await new MindManagerImporter(xml).import('test'));
-
-    expect(sides(mindmap)).toEqual([1, 1, 1, 1]);
-  });
-
-  test.each(['LeftAndRight', 'AutomaticHorizontal'])(
-    '%s still balances the sides',
+  test.each(['Right', 'Left', 'LeftAndRight', 'AutomaticHorizontal'])(
+    '%s imports in logic layout with all main topics on the right in document order',
     async (direction) => {
       const mindmap = loadMindmap(
         await new MindManagerImporter(schemaMap(mains, styleGroup(direction))).import('test'),
       );
-      expect(sides(mindmap)).toEqual([1, -1, 1, -1]);
+
+      expect(mindmap.getLayout()).toBe('logic');
+      expect(sides(mindmap)).toEqual([1, 1, 1, 1]);
+      expect(orders(mindmap)).toEqual([0, 1, 2, 3]);
     },
   );
 });

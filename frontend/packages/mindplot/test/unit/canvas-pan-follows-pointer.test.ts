@@ -24,6 +24,7 @@ import ScreenManager from '../../src/components/ScreenManager';
 const mockState = { origin: { x: 0, y: 0 }, zoom: 2 };
 
 jest.mock('@wisemapping/web2d', () => ({
+  setImagePredecodePaused: jest.fn(),
   Workspace: jest.fn().mockImplementation(() => ({
     addItAsChildTo: jest.fn(),
     getCoordOrigin: () => ({ ...mockState.origin }),

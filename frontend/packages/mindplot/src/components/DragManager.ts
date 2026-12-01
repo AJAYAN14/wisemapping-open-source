@@ -80,7 +80,7 @@ class DragManager {
     const dragManager = this;
     const me = this;
     const mouseDownListener = function mouseDownListener(event: Event) {
-      if (topic.isEmulatedMouseSuppressed()) {
+      if (topic.isEmulatedMouseSuppressed?.()) {
         return;
       }
       // Only the main button drags a topic. The right click (a Ctrl press on a Mac) opens the

@@ -25,7 +25,7 @@ import ImagePeer from '../../src/components/peer/svg/ImagePeer';
 const XLINK = 'http://www.w3.org/1999/xlink';
 
 describe('Rect', () => {
-  it('keeps 2 decimals for the position and size, like lines; rx/ry from the arc', () => {
+  it('keeps 2 decimals for the position and size, like lines; rx/ry capped at 8 for arc <= 0.8', () => {
     const rect = new Rect(0.5, { width: 100, height: 41 });
     rect.setPosition(1.4, 2.666);
     const node = rect.peer._native;
@@ -34,8 +34,8 @@ describe('Rect', () => {
     expect(node.getAttribute('x')).toBe('1.4');
     expect(node.getAttribute('y')).toBe('2.67');
     expect(rect.getSize()).toEqual({ width: 100, height: 41 });
-    expect(node.getAttribute('rx')).toBe('10.25');
-    expect(node.getAttribute('ry')).toBe('10.25');
+    expect(node.getAttribute('rx')).toBe('8');
+    expect(node.getAttribute('ry')).toBe('8');
   });
 
   it('without an arc writes no rx/ry (an arc of 0 writes them as 0)', () => {
@@ -101,7 +101,7 @@ describe('Image', () => {
     expect(node.getAttribute('y')).toBe('6');
     expect(node.getAttribute('width')).toBe('16');
     expect(node.getAttribute('height')).toBe('24');
-    expect(node.getAttribute('preserveAspectRatio')).toBe('none');
+    expect(node.getAttribute('preserveAspectRatio')).toBe('xMidYMid meet');
     expect(image.getPosition()).toEqual({ x: 5, y: 6 });
     expect(image.getSize()).toEqual({ width: 16, height: 24 });
   });

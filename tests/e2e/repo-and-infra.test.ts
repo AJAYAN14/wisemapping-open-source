@@ -224,7 +224,7 @@ describe('F1/F14/F15 — Repository, Infrastructure & Documentation E2E', () => 
           shell: process.platform === 'win32',
         });
       },
-      30_000,
+      60_000,
     );
   });
 

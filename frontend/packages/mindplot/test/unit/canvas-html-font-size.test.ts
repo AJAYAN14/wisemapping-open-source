@@ -57,9 +57,9 @@ describe('Canvas keeps the workspace size in sync (W-HTMLFONT)', () => {
     canvas.setZoom(1, false); // What the window resize listener does.
 
     const svg = canvas.getSVGElement();
-    expect(svg.getAttribute('width')).toBe('400');
-    expect(svg.getAttribute('height')).toBe('400');
+    expect(canvas.getSize()).toEqual({ width: 400, height: 400 });
     expect((svg.parentElement as HTMLElement).style.width).toBe('400px');
+    expect((svg.parentElement as HTMLElement).style.height).toBe('400px');
     expect(text.getHtmlFontSize()).toBe('13.4');
   });
 

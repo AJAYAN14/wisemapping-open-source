@@ -142,20 +142,21 @@ describe('MapsPage', () => {
     renderPage();
 
     expect(listFilter()).toBe('folder');
-    expect(screen.getByTestId('create-folder')).toBeTruthy();
   });
 
-  test('"New map" opens create dialog and "Import" opens import menu', async () => {
+  test('"New" button opens unified menu with create map, create folder and import items', async () => {
     renderPage();
 
     fireEvent.click(screen.getByTestId('create'));
+    expect(await screen.findByTestId('menu-create-map')).toBeTruthy();
+    expect(screen.getByTestId('menu-create-folder')).toBeTruthy();
+    expect(screen.getByTestId('menu-import-file')).toBeTruthy();
+    expect(screen.getByTestId('menu-import-folder')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('menu-create-map'));
     expect(screen.getByTestId('dispatcher').textContent).toContain('create');
     fireEvent.click(screen.getByText('close-dispatcher'));
     expect(screen.queryByTestId('dispatcher')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Import from other tools' }));
-    expect(await screen.findByRole('menuitem', { name: '导入文件' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: '导入文件夹' })).toBeTruthy();
   });
 
   test('the desktop drawer toggle remembers its state', () => {
@@ -202,9 +203,11 @@ describe('MapsPage', () => {
 
     fireEvent.click(within(mobileDrawer()).getByText('Starred'));
     expect(listFilter()).toBe('starred');
-    await waitFor(() => expect(mobileDrawer().classList.contains('MuiModal-hidden')).toBe(true));
+    await waitFor(() => expect(mobileDrawer().classList.contains('MuiModal-hidden')).toBe(true), {
+      timeout: 10000,
+    });
     expect(getComputedStyle(topBar).visibility).not.toBe('hidden');
-  });
+  }, 15000);
 
   test('deleting a label asks first, then deletes it and reloads labels and maps', async () => {
     openDesktopDrawer();

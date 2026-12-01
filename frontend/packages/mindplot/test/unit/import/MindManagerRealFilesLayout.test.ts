@@ -110,13 +110,13 @@ describe('mmap2json-2017 laid out', () => {
     expect(connection).toBeDefined();
 
     // The import sets no connStyle: the line is the one of the prism theme.
-    expect(connection!.getLineType()).toBe(LineType.ARC);
+    expect(connection!.getLineType()).toBe(LineType.POLYLINE_CURVED);
 
     const line = connection!.getLine();
     expect(line.getFrom().y).toBeCloseTo(line.getTo().y);
     const d = line.getElementClass().getNode().getAttribute('d');
     const ys = pathYs(d!);
-    expect(ys.length).toBeGreaterThanOrEqual(4);
+    expect(ys.length).toBeGreaterThanOrEqual(2);
     ys.forEach((y) => expect(y).toBeCloseTo(ys[0]!));
   });
 });
@@ -142,13 +142,14 @@ describe('mindm-test-dom-mm23 laid out', () => {
     expect(increasing(ys(harness, ['1', '3', '5']))).toBe(true);
   });
 
-  it('places Main Topic, 6, 2 and 4 on the left, top to bottom', async () => {
+  it('places all main topics on the right in document order, top to bottom', async () => {
     const harness = await importedDesigner('mindm-test-dom-mm23');
     const center = byText(harness, 'Test').getPosition();
+    const docOrder = ['1', '4', '2', '3', '5', '6', 'Main Topic'];
 
-    ['Main Topic', '6', '2', '4'].forEach((text) =>
-      expect(byText(harness, text).getPosition().x).toBeLessThan(center.x),
+    docOrder.forEach((text) =>
+      expect(byText(harness, text).getPosition().x).toBeGreaterThan(center.x),
     );
-    expect(increasing(ys(harness, ['Main Topic', '6', '2', '4']))).toBe(true);
+    expect(increasing(ys(harness, docOrder))).toBe(true);
   });
 });

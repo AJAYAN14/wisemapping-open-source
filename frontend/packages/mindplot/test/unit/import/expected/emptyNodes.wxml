@@ -1,4 +1,4 @@
-<map name="emptyNodes" theme="prism" layout="mindmap" version="tango">
+<map name="emptyNodes" layout="logic" version="tango">
     <topic central="true" id="0" fontStyle="Arial;;#0000cc;bold;;" bgColor="#ffcc33" connColor="#808080">
         <topic position="200,-50" order="0" text="objectifs journée" shape="rounded rectangle" id="1" fontStyle="Arial;;#0000cc;bold;;" bgColor="#ffcc33" connColor="#808080">
             <topic position="290,-87" order="0" text="&quot;business plan&quot; associatif ?" shape="rounded rectangle" id="2" fontStyle="Arial;;#0000cc;bold;;" bgColor="#ffff33" connColor="#808080"/>

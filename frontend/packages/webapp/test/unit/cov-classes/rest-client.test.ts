@@ -213,7 +213,7 @@ describe('RestClient maps', () => {
 
     expect(defined(calls[0]).method).toBe('POST');
     expect(defined(calls[0]).url).toBe(
-      `${API}/api/restful/maps?title=My%20map&description=a%26b&theme=prism`,
+      `${API}/api/restful/maps?title=My%20map&description=a%26b&theme=prism&layout=logic`,
     );
   });
 
@@ -222,7 +222,9 @@ describe('RestClient maps', () => {
 
     await client.createMap({ title: 'T' });
 
-    expect(defined(calls[0]).url).toBe(`${API}/api/restful/maps?title=T&description=&theme=prism`);
+    expect(defined(calls[0]).url).toBe(
+      `${API}/api/restful/maps?title=T&description=&theme=prism&layout=logic`,
+    );
   });
 
   it('importMap posts the XML content and returns the new id', async () => {

@@ -1,4 +1,4 @@
-<map name="cdata-support" theme="prism" layout="mindmap" version="tango">
+<map name="cdata-support" layout="logic" version="tango">
     <topic central="true" text="Observation" id="1">
         <note contentType="html"><![CDATA[
                 

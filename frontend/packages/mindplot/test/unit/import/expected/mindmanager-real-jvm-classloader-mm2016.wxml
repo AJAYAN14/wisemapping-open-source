@@ -1,4 +1,4 @@
-<map name="mindmanager-real-jvm-classloader-mm2016" theme="prism" layout="mindmap" version="tango">
+<map name="mindmanager-real-jvm-classloader-mm2016" layout="logic" version="tango">
     <topic central="true" text="c" id="1" brColor="#333333"/>
     <topic position="38,0" order="0" text="class文件" shape="elipse" id="2" bgColor="#f8f8f8" brColor="#333333"/>
     <topic position="38,-151" order="1" text="AppClassLoader" shape="rounded rectangle" id="3" bgColor="#f8f8f8" brColor="#333333"/>

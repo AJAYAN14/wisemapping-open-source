@@ -199,11 +199,15 @@ class Designer extends EventDispispatcher<DesignerEvents> {
 
   private _unsubscribeViewportCulling: (() => void) | undefined;
 
+  private _canvasZoomedListener: ((payload: { zoom: number }) => void) | undefined;
+
   private _culledNodes = new Set<Element>();
 
   private _keyboard: DesignerKeyboard | undefined;
 
   private _disposed = false;
+
+  private _isLoadingMap = false;
 
   private _viewportInsets: ViewportInsets | (() => ViewportInsets) = {};
 
@@ -254,9 +258,10 @@ class Designer extends EventDispispatcher<DesignerEvents> {
     );
 
     // Keep DesignerModel zoom in sync with direct canvas gestures (e.g. two-finger pinch zoom).
-    this._layoutEventBus.addEvent('canvasZoomed', ({ zoom }) => {
+    this._canvasZoomedListener = ({ zoom }) => {
       this.getModel().setZoom(zoom);
-    });
+    };
+    this._layoutEventBus.addEvent('canvasZoomed', this._canvasZoomedListener);
 
     this._registerAutoPanOnFocus();
     this._registerViewportCulling();
@@ -1240,6 +1245,7 @@ class Designer extends EventDispispatcher<DesignerEvents> {
     // one to the layout: lay the map out once, when they all are, not once per connection ...
     const branches = mindmap.getBranches();
     const dispatcher = this._eventBussDispatcher;
+    this._isLoadingMap = true;
     dispatcher.beginBatch();
 
     const nodesGraph: Topic[] = [];
@@ -1252,13 +1258,20 @@ class Designer extends EventDispispatcher<DesignerEvents> {
 
       centralTopic = this.getModel().getCentralTopic();
     } catch (e) {
+      this._isLoadingMap = false;
       dispatcher.endBatch();
       throw e;
     }
     // Keep the central topic visible without selecting it on initial load.
     this.ensureNodeVisible(centralTopic);
 
-    const rendered = this._canvas.enableQueueRender(false).finally(() => dispatcher.endBatch());
+    const rendered = this._canvas.enableQueueRender(false).finally(() => {
+      try {
+        dispatcher.endBatch();
+      } finally {
+        this._isLoadingMap = false;
+      }
+    });
     return rendered.then(() => {
       // Connect relationships ...
       const relationships = mindmap.getRelationships();
@@ -2153,7 +2166,7 @@ class Designer extends EventDispispatcher<DesignerEvents> {
   }
 
   private _updateViewportCulling(): void {
-    if (this._disposed || !this._mindmap) {
+    if (this._disposed || !this._mindmap || this._isLoadingMap) {
       return;
     }
     const topics = this.getModel().getTopics();
@@ -2319,6 +2332,10 @@ class Designer extends EventDispispatcher<DesignerEvents> {
     if (this._autoPanOnFocusListener) {
       this._layoutEventBus.removeEvent('topicSelected', this._autoPanOnFocusListener);
       this._autoPanOnFocusListener = undefined;
+    }
+    if (this._canvasZoomedListener) {
+      this._layoutEventBus.removeEvent('canvasZoomed', this._canvasZoomedListener);
+      this._canvasZoomedListener = undefined;
     }
     if (this._unsubscribeViewportCulling) {
       this._unsubscribeViewportCulling();

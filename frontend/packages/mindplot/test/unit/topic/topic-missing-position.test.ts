@@ -33,7 +33,12 @@ beforeAll(() => {
     ({ x: 0, y: 0, width: 0, height: 0 }) as DOMRect;
 });
 
-const canvas = { append: jest.fn(), removeChild: jest.fn() } as unknown as Canvas;
+const canvas = {
+  append: jest.fn(),
+  removeChild: jest.fn(),
+  isDeferringBatchMeasure: jest.fn(() => false),
+  enqueueBatchMeasure: jest.fn(),
+} as unknown as Canvas;
 
 describe('topics whose model has no position (BL4-34)', () => {
   it('works out the connection points of a central topic without a position', () => {

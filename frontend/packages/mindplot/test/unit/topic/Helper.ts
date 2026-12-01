@@ -54,7 +54,14 @@ export const buildTopics = (options: Partial<NodeOption> = {}): TopicFixture => 
   childModel.setPosition(200, 0);
   childModel.setText('Child');
 
-  const canvas = { append: jest.fn(), removeChild: jest.fn() } as unknown as Canvas;
+  const canvas = {
+    append: jest.fn(),
+    removeChild: jest.fn(),
+    // Not batching: topics measure their text immediately, like a live canvas between
+    // batches. Batch-rendering paths are covered by the Designer tests.
+    isDeferringBatchMeasure: jest.fn(() => false),
+    enqueueBatchMeasure: jest.fn(),
+  } as unknown as Canvas;
   const nodeOptions: NodeOption = { readOnly: true, ...options };
   const central = new CentralTopic(centralModel, nodeOptions, 'light');
   const child = new MainTopic(childModel, nodeOptions, 'light');

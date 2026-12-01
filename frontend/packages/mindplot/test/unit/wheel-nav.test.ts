@@ -68,6 +68,7 @@ jest.mock('../../src/components/export/PDFExporter', () => ({
 
 jest.mock('../../src/components/DesignerKeyboard', () => ({
   isDisabled: jest.fn().mockReturnValue(false),
+  isPaused: jest.fn().mockReturnValue(false),
   register: jest.fn(),
   getInstance: jest.fn(),
 }));
@@ -276,8 +277,8 @@ describe('Designer Wheel Navigation (Pan vs Zoom)', () => {
   });
 
   describe('Keyboard Disabled State', () => {
-    it('ignores wheel events when DesignerKeyboard is disabled', () => {
-      (DesignerKeyboard.isDisabled as jest.Mock).mockReturnValue(true);
+    it('ignores wheel events when DesignerKeyboard is paused', () => {
+      (DesignerKeyboard.isPaused as jest.Mock).mockReturnValue(true);
 
       const event = {
         deltaX: 10,

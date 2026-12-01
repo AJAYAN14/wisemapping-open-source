@@ -1,4 +1,4 @@
-<map name="welcome" theme="prism" layout="mindmap" version="tango">
+<map name="welcome" layout="logic" version="tango">
     <topic central="true" text="Welcome To WiseMapping" id="1" fontStyle=";;#ffffff;;;">
         <icon id="sign_info"/>
         <topic position="200,-100" order="0" shape="line" id="30">

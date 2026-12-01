@@ -207,15 +207,18 @@ describe('Designer selection on a click with a modifier', () => {
     expect(designer.getModel().filterSelectedTopics()).toEqual([topic(1)]);
   });
 
-  it('a Ctrl click on a Mac is a plain click: it selects that topic alone', async () => {
+  it('a Ctrl click on a Mac opens the context menu and selects that topic alone', async () => {
     onPlatform('MacIntel');
     const { designer, events, mouseDown, topic } = await open();
+    designer.addEvent('contextMenu', () => undefined);
     mouseDown(1);
     events.splice(0);
 
     mouseDown(3, { ctrlKey: true });
+    groupOf(topic(3)).dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, ctrlKey: true }),
+    );
 
-    // Before: topic 1 stayed selected, and a second Ctrl click could not unselect topic 3.
     expect(designer.getModel().filterSelectedTopics()).toEqual([topic(3)]);
     expect(events).toEqual(['onfocus:1']);
   });
@@ -223,11 +226,15 @@ describe('Designer selection on a click with a modifier', () => {
   it('a right click selects the topic alone, with one event, and does not drag it', async () => {
     onPlatform('Win32');
     const { designer, events, mouseDown, topic } = await open();
+    designer.addEvent('contextMenu', () => undefined);
     mouseDown(1);
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     events.splice(0);
 
     mouseDown(3, { button: 2 });
+    groupOf(topic(3)).dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }),
+    );
 
     // Selected, as most editors do, so that a context action applies to it ...
     expect(designer.getModel().filterSelectedTopics()).toEqual([topic(3)]);
@@ -534,11 +541,11 @@ describe('Designer selection on a click on the background with a modifier', () =
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, ...init }));
   };
 
-  const selectTwo = async () => {
+  const selectTwo = async (modifier: 'ctrlKey' | 'metaKey' = 'ctrlKey') => {
     const harness = await open();
     harness.mouseDown(1);
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-    harness.mouseDown(3, { ctrlKey: true, metaKey: true });
+    harness.mouseDown(3, { [modifier]: true });
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     harness.events.splice(0);
     return harness;
@@ -557,7 +564,7 @@ describe('Designer selection on a click on the background with a modifier', () =
 
   it('a Cmd click on the background keeps the selection on a Mac', async () => {
     onPlatform('MacIntel');
-    const { designer, events, topic } = await selectTwo();
+    const { designer, events, topic } = await selectTwo('metaKey');
 
     clickOnBackground(designer, { metaKey: true });
 
@@ -567,9 +574,13 @@ describe('Designer selection on a click on the background with a modifier', () =
 
   it('a Ctrl click on the background on a Mac, its right click, keeps the selection', async () => {
     onPlatform('MacIntel');
-    const { designer, events, topic } = await selectTwo();
+    const { designer, events, topic } = await selectTwo('metaKey');
+    designer.addEvent('contextMenu', () => undefined);
 
     clickOnBackground(designer, { ctrlKey: true });
+    designer.getContainer().dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, ctrlKey: true }),
+    );
 
     // It opens the context menu: the canvas neither pans nor clicks the background (BL5-273).
     expect(designer.getModel().filterSelectedTopics()).toEqual([topic(1), topic(3)]);

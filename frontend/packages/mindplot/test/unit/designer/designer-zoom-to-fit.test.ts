@@ -56,18 +56,16 @@ const build = async (width: number, height: number): Promise<Designer> => {
   return designer;
 };
 
-/** The viewport as the browser draws it: the SVG's size and viewBox. */
+/** The logical viewport of the workspace (excluding GPU overscan margin). */
 const viewportOf = (designer: Designer): Viewport => {
+  const canvas = designer.getWorkSpace();
   const svg = designer.getContainer().querySelector('svg')!;
-  const [x = NaN, y = NaN, width = NaN, height = NaN] = svg
-    .getAttribute('viewBox')!
-    .split(' ')
-    .map((value) => Number.parseFloat(value));
+  const wrapper = svg.parentElement as HTMLElement;
   return {
-    origin: { x, y },
-    size: { width, height },
-    svgWidth: Number.parseFloat(svg.getAttribute('width')!),
-    svgHeight: Number.parseFloat(svg.getAttribute('height')!),
+    origin: canvas.getCoordOrigin(),
+    size: canvas.getSize(),
+    svgWidth: Number.parseFloat(wrapper.style.width),
+    svgHeight: Number.parseFloat(wrapper.style.height),
   };
 };
 

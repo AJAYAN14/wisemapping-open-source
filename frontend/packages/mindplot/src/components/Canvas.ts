@@ -30,13 +30,14 @@ import type SizeType from './SizeType';
 import type CanvasElement from './CanvasElement';
 import LayoutEventBus from './layout/LayoutEventBus';
 import type PositionType from './PositionType';
+import ThemeResolutionCache from './theme/ThemeResolutionCache';
 
 const DEFAULT_VISIBILITY_PADDING = 80;
 const VIEWPORT_CULL_STYLE_ID = 'wisemapping-viewport-cull-styles';
 
 const ensureViewportCullStyles = (container: HTMLElement): void => {
-  const root = container.getRootNode();
-  const targetRoot = root instanceof ShadowRoot ? root : container.ownerDocument;
+  const root = typeof container.getRootNode === 'function' ? container.getRootNode() : container.ownerDocument;
+  const targetRoot = typeof ShadowRoot !== 'undefined' && root instanceof ShadowRoot ? root : container.ownerDocument;
   if (!targetRoot || targetRoot.getElementById(VIEWPORT_CULL_STYLE_ID)) {
     return;
   }
@@ -347,26 +348,25 @@ class Canvas {
     batch: number,
   ): Promise<void> {
     const batchTopics: BatchRenderable[] = [];
-    this._batchDeferredTopics = batchTopics;
     try {
-      for (let i = 0; i < batch && renderQueue.length > 0; i++) {
-        const elem = renderQueue.pop()!;
-        this.appendInternal(elem);
-      }
-    } catch (e) {
-      this._batchDeferredTopics = undefined;
-      return Promise.reject(e);
-    } finally {
-      this._batchDeferredTopics = undefined;
-    }
+      ThemeResolutionCache.run(() => {
+        this._batchDeferredTopics = batchTopics;
+        try {
+          for (let i = 0; i < batch && renderQueue.length > 0; i++) {
+            const elem = renderQueue.pop()!;
+            this.appendInternal(elem);
+          }
+        } finally {
+          this._batchDeferredTopics = undefined;
+        }
 
-    try {
-      for (const topic of batchTopics) {
-        topic.measureTextForBatch();
-      }
-      for (const topic of batchTopics) {
-        topic.finishWorkspaceBatch();
-      }
+        for (const topic of batchTopics) {
+          topic.measureTextForBatch();
+        }
+        for (const topic of batchTopics) {
+          topic.finishWorkspaceBatch();
+        }
+      });
     } catch (e) {
       return Promise.reject(e);
     }

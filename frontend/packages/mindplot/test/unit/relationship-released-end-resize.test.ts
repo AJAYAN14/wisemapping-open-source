@@ -22,7 +22,7 @@
  * the topic, which can land on another edge. The search now starts from the released end, so the
  * end stays on its edge, at the same place along it (BL5-125).
  */
-import { buildDesigner } from './commands/designer-harness';
+import { buildDesigner, SAMPLE_MAP } from './commands/designer-harness';
 import type Relationship from '../../src/components/Relationship';
 import type Topic from '../../src/components/Topic';
 import type PositionType from '../../src/components/PositionType';
@@ -90,7 +90,9 @@ describe('Relationship released end after its topic is resized (BL5-125)', () =>
     [PivotType.Start, -300, 200, true],
     [PivotType.Start, 100, -100, false],
   ])('keeps the end on its edge if it fits (pivot %s, %s,%s)', async (type, x, y, fits) => {
-    const { designer, topic } = await buildDesigner();
+    const { designer, topic } = await buildDesigner(
+      SAMPLE_MAP.replace('<map ', '<map layout="mindmap" '),
+    );
     const relationship = designer.getModel().getRelationships()[0]!;
     const end = topic(type === PivotType.End ? 5 : 3);
     relationship.setOnFocus(true);

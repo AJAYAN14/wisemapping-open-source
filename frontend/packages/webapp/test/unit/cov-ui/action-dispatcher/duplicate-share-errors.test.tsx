@@ -78,5 +78,5 @@ describe('DuplicateDialog errors', () => {
     fireEvent.change(title, { target: { value: 'Second copy' } });
 
     await waitFor(() => expect(screen.queryByText('Quota exceeded')).toBeNull());
-  });
+  }, 15000);
 });

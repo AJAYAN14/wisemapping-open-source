@@ -1,4 +1,4 @@
-<map name="mindmanager-marketing-campaign" theme="prism" layout="mindmap" version="tango">
+<map name="mindmanager-marketing-campaign" layout="logic" version="tango">
     <topic central="true" text="Marketing Campaign Strategy" id="1">
         <topic position="200,0" order="0" text="Target Audience" shape="line" id="2">
             <note><![CDATA[Define primary and secondary target demographics]]></note>
@@ -12,24 +12,24 @@
                 <note><![CDATA[Purchase behavior and decision-making process]]></note>
             </topic>
         </topic>
-        <topic position="-300,75" order="3" text="Marketing Channels" shape="line" id="6">
+        <topic position="300,75" order="1" text="Marketing Channels" shape="line" id="6">
             <note><![CDATA[Select appropriate marketing channels]]></note>
-            <topic position="-200,0" order="0" text="Digital Marketing" shape="line" id="7">
+            <topic position="200,0" order="0" text="Digital Marketing" shape="line" id="7">
                 <eicon id="💻"/>
                 <note><![CDATA[Online advertising and digital presence]]></note>
             </topic>
-            <topic position="-300,75" order="1" text="Social Media" shape="line" id="8">
+            <topic position="300,75" order="1" text="Social Media" shape="line" id="8">
                 <note><![CDATA[Social media platforms and engagement]]></note>
             </topic>
-            <topic position="-400,150" order="2" text="Content Marketing" shape="line" id="9">
+            <topic position="400,150" order="2" text="Content Marketing" shape="line" id="9">
                 <note><![CDATA[Blog posts, videos, and content creation]]></note>
             </topic>
-            <topic position="-500,225" order="3" text="Email Marketing" shape="line" id="10">
+            <topic position="500,225" order="3" text="Email Marketing" shape="line" id="10">
                 <eicon id="📧"/>
                 <note><![CDATA[Email campaigns and newsletters]]></note>
             </topic>
         </topic>
-        <topic position="300,75" order="2" text="Campaign Planning" shape="line" id="11">
+        <topic position="400,150" order="2" text="Campaign Planning" shape="line" id="11">
             <eicon id="📅"/>
             <note><![CDATA[Develop comprehensive campaign plan]]></note>
             <topic position="200,0" order="0" text="Budget Allocation" shape="line" id="12">
@@ -46,20 +46,20 @@
                 <note><![CDATA[Design and creative content development]]></note>
             </topic>
         </topic>
-        <topic position="-200,0" order="1" text="Brand Positioning" shape="line" id="16">
+        <topic position="500,225" order="3" text="Brand Positioning" shape="line" id="16">
             <eicon id="⭐"/>
             <note><![CDATA[Define brand positioning and messaging]]></note>
-            <topic position="-200,0" order="0" text="Value Proposition" shape="line" id="17">
+            <topic position="200,0" order="0" text="Value Proposition" shape="line" id="17">
                 <eicon id="💡"/>
                 <note><![CDATA[Unique value proposition and benefits]]></note>
             </topic>
-            <topic position="-300,75" order="1" text="Brand Identity" shape="line" id="18">
+            <topic position="300,75" order="1" text="Brand Identity" shape="line" id="18">
                 <note><![CDATA[Visual identity and brand guidelines]]></note>
             </topic>
-            <topic position="-400,150" order="2" text="Messaging Strategy" shape="line" id="19">
+            <topic position="400,150" order="2" text="Messaging Strategy" shape="line" id="19">
                 <note><![CDATA[Key messages and communication strategy]]></note>
             </topic>
-            <topic position="-500,225" order="3" text="Competitive Analysis" shape="line" id="20">
+            <topic position="500,225" order="3" text="Competitive Analysis" shape="line" id="20">
                 <note><![CDATA[Analyze competitors and market positioning]]></note>
             </topic>
         </topic>

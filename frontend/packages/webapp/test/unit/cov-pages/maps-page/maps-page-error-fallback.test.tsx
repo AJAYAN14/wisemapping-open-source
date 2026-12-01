@@ -103,6 +103,6 @@ describe('MapsPageErrorFallback', () => {
     renderWithWrapper(<MapsPageErrorFallback />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Go to login' }));
-    expect(mockNavigate).toHaveBeenCalledWith('/c/login');
+    expect(mockNavigate).toHaveBeenCalledWith('/login');
   });
 });

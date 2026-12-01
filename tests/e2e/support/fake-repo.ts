@@ -1053,6 +1053,22 @@ export interface FakeHandlerDeps {
   oauth: FakeOAuthAdapter;
   env: Record<string, string | undefined>;
   repo: ReturnType<typeof createFakeMindmapRepository>;
+  assetStorage: {
+    issueSignedUploadUrls: (ownerUid: string, items: Array<{ sha256: string; mimeType: string }>) => Promise<never[]>;
+    getStorageUsage: (ownerUid: string, referencedPaths?: ReadonlySet<string>) => Promise<{
+      bucket: string;
+      objectCount: number;
+      totalBytes: number;
+      configured: boolean;
+      orphanCount?: number;
+      orphanBytes?: number;
+    }>;
+    cleanupOrphanedAssets: (ownerUid: string, referencedPaths: ReadonlySet<string>) => Promise<{
+      scannedCount: number;
+      deletedCount: number;
+      freedBytes: number;
+    }>;
+  };
   createSupabaseClient: ReturnType<typeof createFakeSupabaseClientFactory>;
   oauthDeps: {
     createSupabaseClient: ReturnType<typeof createFakeSupabaseClientFactory>;
@@ -1573,6 +1589,10 @@ export function createFakeMindmapRepository(
         throw err;
       }
     },
+
+    async listAllXmlForOwner(user: RepoUserLike): Promise<string[]> {
+      return store.listMindmaps(user.uid).map((m) => m.xml);
+    },
   };
 }
 
@@ -1650,6 +1670,27 @@ export function createFakeHandlerDeps(
         ...envOverrides,
       },
       repo,
+      assetStorage: {
+        async issueSignedUploadUrls() {
+          return [];
+        },
+        async getStorageUsage(_ownerUid, referencedPaths) {
+          return {
+            bucket: 'map-assets',
+            objectCount: 0,
+            totalBytes: 0,
+            configured: false,
+            ...(referencedPaths ? { orphanCount: 0, orphanBytes: 0 } : {}),
+          };
+        },
+        async cleanupOrphanedAssets() {
+          return {
+            scannedCount: 0,
+            deletedCount: 0,
+            freedBytes: 0,
+          };
+        },
+      },
       createSupabaseClient,
       oauthDeps: { createSupabaseClient },
       withErrorClasses: build,

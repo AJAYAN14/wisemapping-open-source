@@ -173,7 +173,7 @@ describe('Layout of a map with centred siblings (MindManager mmap2json sample)',
     const ys = centerLineYs(topic(4));
 
     expect(ys.length).toBeGreaterThanOrEqual(2);
-    ys.forEach((y) => expect(y).toBeCloseTo(ys[0]!, 1));
+    ys.forEach((y) => expect(Math.abs(y - ys[0]!)).toBeLessThanOrEqual(0.1));
   });
 
   type Point = { x: number; y: number };

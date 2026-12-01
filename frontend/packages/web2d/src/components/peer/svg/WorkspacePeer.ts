@@ -503,8 +503,22 @@ class WorkspacePeer extends ElementPeer<SVGSVGElement> {
       return ctm;
     }
     const rect = this._native.getBoundingClientRect();
-    const { width, height } = rect.width > 0 && rect.height > 0 ? rect : this.getSize();
-    const [x, y, viewBoxWidth, viewBoxHeight] = this.viewBox() ?? [0, 0, width, height];
+    const hasRect = rect.width > 0 && rect.height > 0;
+    const { width, height } = hasRect ? rect : this.getSize();
+    let x: number;
+    let y: number;
+    let viewBoxWidth: number;
+    let viewBoxHeight: number;
+    if (!hasRect && (this._overscanMargin > 0 || this._panPreview)) {
+      const origin = this.getCoordOrigin();
+      const coordSize = this.getCoordSize();
+      x = origin.x;
+      y = origin.y;
+      viewBoxWidth = coordSize.width;
+      viewBoxHeight = coordSize.height;
+    } else {
+      [x, y, viewBoxWidth, viewBoxHeight] = this.viewBox() ?? [0, 0, width, height];
+    }
     return viewBoxMatrix(
       { x, y, width: viewBoxWidth, height: viewBoxHeight },
       { x: rect.left, y: rect.top, width, height },

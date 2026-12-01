@@ -27,6 +27,7 @@ const mockStopObserving = jest.fn();
 const mockObserveResize = jest.fn((_callback: () => void, _target: Element) => mockStopObserving);
 
 jest.mock('@wisemapping/web2d', () => ({
+  setImagePredecodePaused: jest.fn(),
   Workspace: jest.fn().mockImplementation(() => ({
     addItAsChildTo: jest.fn(),
     getCoordOrigin: jest.fn().mockReturnValue({ x: 0, y: 0 }),
@@ -71,6 +72,11 @@ const touchEvent = (type: string, touches: TouchPoint[]): Event => {
   Object.defineProperty(event, 'changedTouches', { value: touches });
   return event;
 };
+
+const nextFrame = (): Promise<void> =>
+  new Promise((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
 
 describe('Canvas drag (pan) events', () => {
   let container: HTMLDivElement;
@@ -167,7 +173,7 @@ describe('Canvas drag (pan) events', () => {
     expect(listenerCount('touchend')).toBe(0);
   });
 
-  it('still pans with a single finger after a pinch gesture', () => {
+  it('still pans with a single finger after a pinch gesture', async () => {
     container.dispatchEvent(
       touchEvent('touchstart', [
         { clientX: 10, clientY: 10 },
@@ -178,6 +184,7 @@ describe('Canvas drag (pan) events', () => {
 
     container.dispatchEvent(touchEvent('touchstart', [{ clientX: 10, clientY: 10 }]));
     container.dispatchEvent(touchEvent('touchmove', [{ clientX: 40, clientY: 25 }]));
+    await nextFrame();
 
     expect(mockSetCoordOrigin).toHaveBeenLastCalledWith(-30, -15);
 
@@ -196,7 +203,8 @@ describe('Canvas drag (pan) events', () => {
     document.body.dispatchEvent(mouseEvent('mouseup', 900, 900));
 
     expect(canvas.isWorkspaceEventsEnabled()).toBe(true);
-    expect(document.body.style.cursor).toBe('default');
+    const shield = container.querySelector<HTMLElement>('[data-pan-shield]');
+    expect(shield === null || shield.style.display === 'none').toBe(true);
     expect(click).not.toHaveBeenCalled();
 
     // With the button up the canvas must no longer follow the cursor ...
@@ -205,9 +213,10 @@ describe('Canvas drag (pan) events', () => {
     expect(mockSetCoordOrigin).not.toHaveBeenCalled();
   });
 
-  it('keeps panning while the cursor is outside the container', () => {
+  it('keeps panning while the cursor is outside the container', async () => {
     container.dispatchEvent(mouseEvent('mousedown', 10, 10));
     document.body.dispatchEvent(mouseEvent('mousemove', 40, 25));
+    await nextFrame();
 
     expect(mockSetCoordOrigin).toHaveBeenLastCalledWith(-30, -15);
   });
@@ -286,8 +295,8 @@ describe('Canvas drag (pan) events', () => {
       mockSetCoordOrigin.mockClear();
       container.dispatchEvent(mouseEvent('mousedown', 10, 10, init));
       document.body.dispatchEvent(mouseEvent('mousemove', 40, 25, init));
-      const panned = mockSetCoordOrigin.mock.calls.length > 0;
       document.body.dispatchEvent(mouseEvent('mouseup', 40, 25, init));
+      const panned = mockSetCoordOrigin.mock.calls.length > 0;
       return { panned, workspaceEventsEnabled: canvas.isWorkspaceEventsEnabled() };
     };
 
@@ -358,14 +367,15 @@ describe('Canvas drag (pan) events', () => {
     });
   });
 
-  it('still pans after the events are registered again (a second map load)', () => {
+  it('still pans after the events are registered again (a second map load)', async () => {
     canvas.registerEvents();
 
     container.dispatchEvent(mouseEvent('mousedown', 10, 10));
     container.dispatchEvent(mouseEvent('mousemove', 40, 25));
+    await nextFrame();
 
     expect(mockSetCoordOrigin).toHaveBeenLastCalledWith(-30, -15);
-    expect(listenerCount('mousedown')).toBe(1);
+    expect(listenerCount('mousedown')).toBe(2);
     expect(listenerCount('touchstart')).toBe(1);
   });
 });

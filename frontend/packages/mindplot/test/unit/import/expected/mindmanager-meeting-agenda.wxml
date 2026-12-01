@@ -1,4 +1,4 @@
-<map name="mindmanager-meeting-agenda" theme="prism" layout="mindmap" version="tango">
+<map name="mindmanager-meeting-agenda" layout="logic" version="tango">
     <topic central="true" text="Meeting Agenda" id="1">
         <topic position="200,0" order="0" text="Opening" shape="line" id="2">
             <eicon id="📅"/>
@@ -13,23 +13,23 @@
                 <note><![CDATA[Establish meeting ground rules]]></note>
             </topic>
         </topic>
-        <topic position="-400,150" order="5" text="Previous Meeting" shape="line" id="6">
+        <topic position="300,75" order="1" text="Previous Meeting" shape="line" id="6">
             <eicon id="🕐"/>
             <note><![CDATA[Review previous meeting outcomes]]></note>
-            <topic position="-200,0" order="0" text="Action Items" shape="line" id="7">
+            <topic position="200,0" order="0" text="Action Items" shape="line" id="7">
                 <eicon id="✅"/>
                 <note><![CDATA[Review completed action items]]></note>
             </topic>
-            <topic position="-300,75" order="1" text="Outstanding Items" shape="line" id="8">
+            <topic position="300,75" order="1" text="Outstanding Items" shape="line" id="8">
                 <eicon id="🟡"/>
                 <note><![CDATA[Discuss outstanding action items]]></note>
             </topic>
-            <topic position="-400,150" order="2" text="Follow-up" shape="line" id="9">
+            <topic position="400,150" order="2" text="Follow-up" shape="line" id="9">
                 <eicon id="➡️"/>
                 <note><![CDATA[Follow-up on previous decisions]]></note>
             </topic>
         </topic>
-        <topic position="300,75" order="2" text="Current Topics" shape="line" id="10">
+        <topic position="400,150" order="2" text="Current Topics" shape="line" id="10">
             <eicon id="⭐"/>
             <note><![CDATA[Main discussion topics for this meeting]]></note>
             <topic position="200,0" order="0" text="Project Updates" shape="line" id="11">
@@ -45,20 +45,20 @@
                 <note><![CDATA[Assess and discuss project risks]]></note>
             </topic>
         </topic>
-        <topic position="-300,75" order="3" text="Decision Making" shape="line" id="15">
+        <topic position="500,225" order="3" text="Decision Making" shape="line" id="15">
             <eicon id="💡"/>
             <note><![CDATA[Make decisions on key issues]]></note>
-            <topic position="-200,0" order="0" text="Proposals" shape="line" id="16">
+            <topic position="200,0" order="0" text="Proposals" shape="line" id="16">
                 <note><![CDATA[Present and discuss proposals]]></note>
             </topic>
-            <topic position="-300,75" order="1" text="Voting" shape="line" id="17">
+            <topic position="300,75" order="1" text="Voting" shape="line" id="17">
                 <note><![CDATA[Vote on key decisions]]></note>
             </topic>
-            <topic position="-400,150" order="2" text="Consensus" shape="line" id="18">
+            <topic position="400,150" order="2" text="Consensus" shape="line" id="18">
                 <note><![CDATA[Reach consensus on important matters]]></note>
             </topic>
         </topic>
-        <topic position="400,150" order="4" text="Action Planning" shape="line" id="19">
+        <topic position="600,300" order="4" text="Action Planning" shape="line" id="19">
             <eicon id="🟡"/>
             <note><![CDATA[Plan next steps and actions]]></note>
             <topic position="200,0" order="0" text="New Action Items" shape="line" id="20">
@@ -74,16 +74,16 @@
                 <note><![CDATA[Schedule next meeting and agenda]]></note>
             </topic>
         </topic>
-        <topic position="-200,0" order="1" text="Closing" shape="line" id="23">
+        <topic position="700,375" order="5" text="Closing" shape="line" id="23">
             <note><![CDATA[Meeting wrap-up and conclusion]]></note>
-            <topic position="-200,0" order="0" text="Summary" shape="line" id="24">
+            <topic position="200,0" order="0" text="Summary" shape="line" id="24">
                 <note><![CDATA[Summarize key decisions and outcomes]]></note>
             </topic>
-            <topic position="-300,75" order="1" text="Action Items Review" shape="line" id="25">
+            <topic position="300,75" order="1" text="Action Items Review" shape="line" id="25">
                 <eicon id="🟡"/>
                 <note><![CDATA[Review all action items and assignments]]></note>
             </topic>
-            <topic position="-400,150" order="2" text="Meeting Notes" shape="line" id="26">
+            <topic position="400,150" order="2" text="Meeting Notes" shape="line" id="26">
                 <note><![CDATA[Distribute meeting notes and minutes]]></note>
             </topic>
         </topic>

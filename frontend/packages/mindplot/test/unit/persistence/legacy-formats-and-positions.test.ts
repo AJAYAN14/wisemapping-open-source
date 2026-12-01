@@ -230,7 +230,7 @@ describe('non finite positions and image sizes (B-NANPOS)', () => {
     );
     const child = node(mindmap, 2);
     expect(() => child.getImageSize()).not.toThrow();
-    expect(child.getImageSize()).toBeUndefined();
+    expect(child.getImageSize()).toEqual({ width: 130, height: 90 });
     expect(child.getImageUrl()).toBe('http://x/y.png');
   });
 });

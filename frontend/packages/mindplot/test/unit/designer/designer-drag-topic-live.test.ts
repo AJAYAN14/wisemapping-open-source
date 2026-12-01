@@ -104,7 +104,9 @@ describe('Dragging a topic on a mind map', () => {
       [260, 20],
     ]);
     expect(parentOf(harness, 4)).toBeUndefined();
-    expect(harness.topic(4).getPosition()).toEqual({ x: 260, y: 20 });
+    const droppedPos = harness.topic(4).getPosition();
+    expect(droppedPos.x).toBeCloseTo(260, 6);
+    expect(droppedPos.y).toBeCloseTo(20, 6);
 
     harness.designer.undo();
     expect(harness.save()).toEqual(before);

@@ -62,12 +62,12 @@ describe('Workspace viewBox precision', () => {
         canvas.panBy(1, 0);
       }
       // Origin starts at -1000/2*0.3 = -150; ten 0.3-unit steps move it to -147.
-      expect(viewBoxOf(svg())[0]).toBeCloseTo(-147, 6);
+      expect(canvas.getCoordOrigin().x).toBeCloseTo(-147, 6);
     });
 
     it('keeps a fractional coordinate size', () => {
       canvas.setZoom(1.2345, true);
-      const [, , width, height] = viewBoxOf(svg());
+      const { width, height } = canvas.getSize();
       expect(width).toBeCloseTo(1234.5, 6);
       expect(height).toBeCloseTo(987.6, 6);
     });

@@ -1,4 +1,4 @@
-<map name="issue" theme="prism" layout="mindmap" version="tango">
+<map name="issue" layout="logic" version="tango">
     <topic central="true" text="La computadora" id="1" fontStyle="Verdana;15;#feffff;bold;;" bgColor="#cc0000" connColor="#660000">
         <topic position="200,0" order="0" shape="rounded rectangle" id="21" fontStyle=";10;#feffff;bold;;" bgColor="#a64d79" connColor="#4c1130">
             <text><![CDATA[Hardware

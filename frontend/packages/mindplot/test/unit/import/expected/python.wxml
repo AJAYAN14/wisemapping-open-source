@@ -1,4 +1,4 @@
-<map name="python" theme="prism" layout="mindmap" version="tango">
+<map name="python" layout="logic" version="tango">
     <topic central="true" text="Python Language" id="839220195" fontStyle="SansSerif;10;#000000;bold;;" bgColor="#ffff66">
         <topic position="200,-900" order="0" text="Operators" shape="rounded rectangle" id="1297750582" fontStyle="SansSerif;8;#000000;bold;;" bgColor="#ffff66">
             <link url="http://freemind.sourceforge.net/wiki/extensions/freemind/flashwindow.php?startCollapsedToLevel=1&amp;initLoadFile=/wiki/images/5/5a/Python_Operators.mm&amp;mm_title=Python%20Operators" urlType="url"/>
