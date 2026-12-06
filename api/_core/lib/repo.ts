@@ -153,6 +153,10 @@ export interface MindmapRepository {
     touchLastOpenTime: boolean,
   ): Promise<MindmapRecord>;
   getMapXml(user: RepoUser, mapId: number): Promise<{ xml: string; version: number }>;
+  getMapSyncState?(
+    user: RepoUser,
+    mapId: number,
+  ): Promise<{ version: number; lastModificationTime: string }>;
   touchLastOpenTime?(user: RepoUser, mapId: number): Promise<string>;
   updateDocument(
     user: RepoUser,
@@ -792,6 +796,32 @@ export class PgMindmapRepository implements MindmapRepository {
       return {
         xml: row.xml,
         version: toInt(row.version),
+      };
+    });
+  }
+
+  async getMapSyncState(
+    user: RepoUser,
+    mapId: number,
+  ): Promise<{ version: number; lastModificationTime: string }> {
+    return this.runInTx(user, async (client) => {
+      const res = await client.query<{
+        version: string | number;
+        last_modification_time: Date | string;
+      }>(
+        `SELECT version, last_modification_time
+         FROM public.mindmaps
+         WHERE id = $1 AND owner_id = $2
+         LIMIT 1`,
+        [mapId, user.uid],
+      );
+      const row = res.rows[0];
+      if (!row) {
+        throw new NotFoundOrForbiddenError();
+      }
+      return {
+        version: toInt(row.version),
+        lastModificationTime: toIso(row.last_modification_time),
       };
     });
   }

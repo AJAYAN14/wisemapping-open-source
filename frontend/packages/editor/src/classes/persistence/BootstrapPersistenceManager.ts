@@ -50,6 +50,10 @@ class BootstrapPersistenceManager extends PersistenceManager {
     return xmlDoc;
   }
 
+  getWrappedManager(): PersistenceManager {
+    return this.wrappedManager;
+  }
+
   discardChanges(mapId: string): void {
     this.wrappedManager.discardChanges(mapId);
   }

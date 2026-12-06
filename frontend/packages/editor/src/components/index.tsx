@@ -87,6 +87,7 @@ type EditorProps = {
   config: EditorConfiguration;
   accountConfiguration?: React.ReactElement;
   themeVariantStorage: ThemeVariantStorage; // Theme variant storage for persistence (mandatory)
+  syncStatusSlot?: React.ReactNode;
 };
 
 const EditorContent = ({
@@ -95,6 +96,7 @@ const EditorContent = ({
   onExportTopic,
   accountConfiguration,
   themeVariantStorage,
+  syncStatusSlot,
 }: EditorProps): ReactElement => {
   // We can access editor instance and other configuration from editor props
   const { model, mindplotRef, mapInfo, capability, options } = config;
@@ -310,6 +312,7 @@ const EditorContent = ({
               onAction={onAction}
               accountConfig={accountConfiguration}
               uploadTopicImage={options.uploadTopicImage}
+              syncStatusSlot={syncStatusSlot}
             />
           )}
 

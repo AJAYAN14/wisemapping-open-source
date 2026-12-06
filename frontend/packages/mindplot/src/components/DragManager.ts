@@ -501,6 +501,10 @@ class DragManager {
     this._mouseDownPosition = undefined;
   }
 
+  isDragInProcess(): boolean {
+    return this._isDragInProcess;
+  }
+
   /**
    * enddragging is also fired when the drag is cancelled (window blur, Escape). The drag topic is
    * then cancelled: see DragTopic.isCancelled().

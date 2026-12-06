@@ -26,6 +26,7 @@ import type {
   DesignerEvents,
   FeatureEditEvent,
   PersistenceErrorCallback,
+  SaveOptions,
 } from '@wisemapping/mindplot';
 import Capability from '../../action/capability';
 import debounce from 'lodash/debounce';
@@ -52,23 +53,56 @@ class Editor {
 
   private persistenceErrorHandler: PersistenceErrorCallback | undefined;
 
+  private lastWidgetBuilder: WidgetBuilder | undefined;
+
+  private lastRegisterArgs:
+    | {
+        canvasUpdate: (timestamp: number) => void;
+        capability: Capability;
+        widgetBuilder: WidgetBuilder;
+      }
+    | undefined;
+
+  private designerChangeListeners = new Set<() => void>();
+
   constructor(component: MindplotWebComponent) {
     this.component = component;
+  }
+
+  onDesignerChange(listener: () => void): () => void {
+    this.designerChangeListeners.add(listener);
+    return () => {
+      this.designerChangeListeners.delete(listener);
+    };
+  }
+
+  private notifyDesignerChange(): void {
+    this.designerChangeListeners.forEach((listener) => listener());
   }
 
   isMapLoadded(): boolean {
     return this.component.isLoaded();
   }
 
+  hasUnsavedChanges(): boolean {
+    return this.component.hasUnsavedChanges();
+  }
+
+  isUserInteracting(): boolean {
+    return this.designer?.isUserInteracting() ?? false;
+  }
+
   /**
    * @param saveHistory true for an explicit save that records a history entry;
    * false for a minor save (autosave, flush), skipped when nothing changed.
    */
-  save(saveHistory: boolean): Promise<void> {
+  save(saveHistory: boolean, options?: SaveOptions): Promise<void> {
     if (!this.component) {
       throw new Error('Designer object has not been initialized.');
     }
-    return this.component.save(saveHistory);
+    return options !== undefined
+      ? this.component.save(saveHistory, options)
+      : this.component.save(saveHistory);
   }
 
   getDesigner(): Designer {
@@ -99,8 +133,69 @@ class Editor {
     };
     persistenceManager?.addErrorHandler?.(this.persistenceErrorHandler);
 
+    this.lastWidgetBuilder = widgetBuilder;
     this.designer = this.component.buildDesigner(persistenceManager, widgetBuilder);
+    this.notifyDesignerChange();
     return this.component.loadMap(mapId);
+  }
+
+  async reloadFromXml(mapId: string, xml: string, version?: number): Promise<void> {
+    if (!this.persistenceManager) {
+      throw new Error('PersistenceManager has not been initialized.');
+    }
+    const parser = new DOMParser();
+    const xmlDoc = parser.parseFromString(xml, 'text/xml');
+    const parserError = xmlDoc.getElementsByTagName('parsererror').item(0);
+    if (parserError) {
+      throw new Error(`Invalid mindmap XML: ${parserError.textContent ?? 'parse error'}`);
+    }
+    const mindmap = PersistenceManager.loadFromDom(mapId, xmlDoc);
+
+    const widgetBuilder = this.lastWidgetBuilder ?? this.lastRegisterArgs?.widgetBuilder;
+    if (!widgetBuilder) {
+      throw new Error('WidgetBuilder has not been initialized.');
+    }
+
+    const viewport = this.designer?.getViewportSnapshot();
+
+    this.removeAutoSave();
+    this.removeDesignerHandlers();
+    this.designer?.dispose();
+    this.designer = undefined;
+
+    const unwrapTarget = this.persistenceManager as PersistenceManager & {
+      getWrappedManager?: () => PersistenceManager;
+    };
+    const basePersistence = (
+      typeof unwrapTarget.getWrappedManager === 'function'
+        ? unwrapTarget.getWrappedManager()
+        : this.persistenceManager
+    ) as PersistenceManager & {
+      setVersion?: (id: string, nextVersion: number) => void;
+      clearConflict?: (id: string) => void;
+    };
+
+    if (version !== undefined) {
+      basePersistence.setVersion?.(mapId, version);
+    }
+    basePersistence.clearConflict?.(mapId);
+    this.savingHalted = false;
+
+    this.designer = this.component.buildDesigner(this.persistenceManager, widgetBuilder);
+    await this.component.loadMindmapInstance(
+      mindmap,
+      viewport ? { preserveViewport: viewport } : undefined,
+    );
+
+    if (this.lastRegisterArgs) {
+      this.registerEvents(
+        this.lastRegisterArgs.canvasUpdate,
+        this.lastRegisterArgs.capability,
+        this.lastRegisterArgs.widgetBuilder,
+      );
+      this.lastRegisterArgs.canvasUpdate(Date.now());
+    }
+    this.notifyDesignerChange();
   }
 
   registerEvents(
@@ -108,6 +203,8 @@ class Editor {
     capability: Capability,
     widgetBuilder: WidgetBuilder,
   ): void {
+    this.lastRegisterArgs = { canvasUpdate, capability, widgetBuilder };
+    this.lastWidgetBuilder = widgetBuilder;
     const component = this.component;
     const designer = component!.getDesigner();
 
@@ -172,7 +269,7 @@ class Editor {
         window.addEventListener('beforeunload', this.beforeUnloadHandler);
 
         // Debounced autosave triggered by model updates
-        // Waits 15 seconds after the last change before saving
+        // Waits 1.5 seconds after the last change before saving
         this.removeAutoSave();
         const debouncedAutoSave = debounce(() => {
           if (this.savingHalted) {
@@ -184,7 +281,7 @@ class Editor {
             }
             console.error('Autosave failed:', error);
           });
-        }, 15000);
+        }, 1500);
 
         // Trigger autosave on model updates
         designer.addEvent('modelUpdate', debouncedAutoSave);
@@ -235,6 +332,17 @@ class Editor {
     this.savingHalted = true;
     this.removeAutoSave();
     this.removeBeforeUnloadHandler();
+  }
+
+  resumeSaving(): void {
+    this.savingHalted = false;
+    if (this.lastRegisterArgs) {
+      this.registerEvents(
+        this.lastRegisterArgs.canvasUpdate,
+        this.lastRegisterArgs.capability,
+        this.lastRegisterArgs.widgetBuilder,
+      );
+    }
   }
 
   /**

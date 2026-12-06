@@ -116,7 +116,7 @@ export function buildCorsHeaders(req: Request): Headers {
   headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   headers.set(
     'Access-Control-Allow-Headers',
-    'Content-Type, Authorization, Accept, Accept-Language, X-Mindmap-Version, If-Match',
+    'Content-Type, Authorization, Accept, Accept-Language, X-Mindmap-Version, X-WiseMapping-Client-Id, If-Match',
   );
   headers.set('Access-Control-Expose-Headers', 'Location, ResourceId, X-Mindmap-Version, Server-Timing');
   return headers;

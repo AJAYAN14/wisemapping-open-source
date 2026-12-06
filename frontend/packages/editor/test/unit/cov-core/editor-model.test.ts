@@ -27,7 +27,11 @@ import type {
 import type Capability from '../../../src/classes/action/capability';
 import Editor from '../../../src/classes/model/editor';
 
-jest.mock('@wisemapping/mindplot', () => ({}));
+jest.mock('@wisemapping/mindplot', () => ({
+  PersistenceManager: {
+    loadFromDom: jest.fn((id: string) => ({ getId: () => id })),
+  },
+}));
 
 type Handler = (payload?: unknown) => void;
 
@@ -41,15 +45,19 @@ const buildComponent = (options: { selectedTopic?: unknown; loaded?: boolean } =
       handlers[type] = (handlers[type] || []).filter((h) => h !== handler);
     }),
     getModel: jest.fn(() => ({ selectedTopic: () => options.selectedTopic })),
+    getViewportSnapshot: jest.fn(() => ({ zoom: 0.75, origin: { x: 10, y: 20 } })),
+    isUserInteracting: jest.fn(() => false),
     dispose: jest.fn(),
   };
   const component = {
     save: jest.fn((): Promise<void> => Promise.resolve()),
     isLoaded: jest.fn(() => options.loaded ?? true),
+    hasUnsavedChanges: jest.fn(() => false),
     unlockMap: jest.fn(),
     getDesigner: jest.fn(() => designer),
     buildDesigner: jest.fn(() => designer),
     loadMap: jest.fn((): Promise<void> => Promise.resolve()),
+    loadMindmapInstance: jest.fn((): Promise<void> => Promise.resolve()),
   };
   const fire = (type: string, payload?: unknown) =>
     (handlers[type] || []).forEach((h) => h(payload));
@@ -332,5 +340,76 @@ describe('Editor.stopSaving', () => {
     expect(component.save).toHaveBeenCalledTimes(1);
     editor.dispose();
     jest.useRealTimers();
+  });
+});
+
+describe('Editor realtime hot-reload and state helpers', () => {
+  it('forwards save options, reports unsaved/interacting state, and resumes saving', async () => {
+    jest.useFakeTimers();
+    const { component, designer, fire } = buildComponent();
+    component.hasUnsavedChanges.mockReturnValue(true);
+    designer.isUserInteracting.mockReturnValue(true);
+
+    const editor = editorFor(component);
+    await editor.loadMindmap('1', {} as PersistenceManager, {} as WidgetBuilder);
+    editor.registerEvents(jest.fn(), visible, {} as WidgetBuilder);
+
+    expect(editor.hasUnsavedChanges()).toBe(true);
+    expect(editor.isUserInteracting()).toBe(true);
+
+    editor.haltSaving();
+    fire('modelUpdate');
+    jest.advanceTimersByTime(5000);
+    expect(component.save).not.toHaveBeenCalled();
+
+    editor.resumeSaving();
+    fire('modelUpdate');
+    jest.advanceTimersByTime(1500);
+    expect(component.save).toHaveBeenCalledWith(false);
+
+    await editor.save(false, { urgent: true });
+    expect(component.save).toHaveBeenCalledWith(false, { urgent: true });
+    editor.dispose();
+    jest.useRealTimers();
+  });
+
+  it('reloads map XML in place preserving viewport, updates persistence version, and notifies designer listeners', async () => {
+    const { component, designer } = buildComponent();
+    const setVersion = jest.fn();
+    const clearConflict = jest.fn();
+    const wrappedPersistence = { setVersion, clearConflict };
+    const persistence = {
+      getWrappedManager: () => wrappedPersistence,
+      addErrorHandler: jest.fn(),
+      removeErrorHandler: jest.fn(),
+    };
+    const canvasUpdate = jest.fn();
+    const onDesignerChange = jest.fn();
+
+    const editor = editorFor(component);
+    const unsub = editor.onDesignerChange(onDesignerChange);
+    await editor.loadMindmap('7', persistence as unknown as PersistenceManager, {} as WidgetBuilder);
+    editor.registerEvents(canvasUpdate, visible, {} as WidgetBuilder);
+
+    await editor.reloadFromXml(
+      '7',
+      '<map name="7" version="tango"><topic central="true" text="New" id="1"/></map>',
+      9,
+    );
+
+    expect(designer.dispose).toHaveBeenCalledTimes(1);
+    expect(setVersion).toHaveBeenCalledWith('7', 9);
+    expect(clearConflict).toHaveBeenCalledWith('7');
+    expect(component.loadMindmapInstance).toHaveBeenCalledWith(expect.anything(), {
+      preserveViewport: { zoom: 0.75, origin: { x: 10, y: 20 } },
+    });
+    expect(onDesignerChange).toHaveBeenCalledTimes(2);
+    expect(canvasUpdate).toHaveBeenCalled();
+
+    await expect(editor.reloadFromXml('7', '<map><unclosed></map>', 10)).rejects.toThrow(
+      /Invalid mindmap XML/,
+    );
+    unsub();
+    editor.dispose();
   });
 });

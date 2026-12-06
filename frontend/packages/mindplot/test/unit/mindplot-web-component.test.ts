@@ -296,4 +296,32 @@ describe('MindplotWebComponent', () => {
       expect(dispose).not.toHaveBeenCalled();
     });
   });
+
+  describe('realtime hot reload helpers', () => {
+    it('tracks unsaved changes and loads a mindmap instance with preserved viewport', async () => {
+      const loadMapMock = jest.fn(() => Promise.resolve());
+      (buildDesigner as jest.Mock).mockImplementation(() => ({
+        addEvent: (type: string, handler: () => void) => {
+          (handlers[type] = handlers[type] || []).push(handler);
+        },
+        getMindmap: () => mindmap,
+        getMindmapProperties: () => ({}),
+        getKeyboard: () => undefined,
+        loadMap: loadMapMock,
+        dispose,
+      }));
+
+      build('edition-owner');
+      expect(component.hasUnsavedChanges()).toBe(false);
+      fire('loadSuccess');
+      fire('modelUpdate');
+      expect(component.hasUnsavedChanges()).toBe(true);
+
+      const snapshot = { zoom: 0.7, origin: { x: -120, y: 80 } };
+      await component.loadMindmapInstance(mindmap as never, { preserveViewport: snapshot });
+
+      expect(component.hasUnsavedChanges()).toBe(false);
+      expect(loadMapMock).toHaveBeenCalledWith(mindmap, { preserveViewport: snapshot });
+    });
+  });
 });

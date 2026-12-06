@@ -90,6 +90,7 @@ interface AppBarProps {
   onAction: (type: ToolbarActionType) => void;
   accountConfig?: React.ReactElement | undefined;
   uploadTopicImage?: UploadTopicImageFn | undefined;
+  syncStatusSlot?: React.ReactNode;
 }
 
 const AppBar = ({
@@ -99,6 +100,7 @@ const AppBar = ({
   onAction,
   accountConfig,
   uploadTopicImage,
+  syncStatusSlot,
 }: AppBarProps): ReactElement => {
   const [isStarred, setIsStarred] = useState<undefined | boolean>(undefined);
   const [isEditingTitle, setIsEditingTitle] = useState<boolean>(false);
@@ -130,19 +132,38 @@ const AppBar = ({
   // load (the designer may not be built yet, which reads as "not loaded").
   const subscribeToMapLoad = useCallback(
     (onChange: () => void): (() => void) => {
-      const designer = (() => {
-        try {
-          return model?.getDesigner();
-        } catch {
-          return undefined;
+      let unsubscribeDesigner: (() => void) | undefined;
+      const bindToCurrentDesigner = () => {
+        unsubscribeDesigner?.();
+        const designer = (() => {
+          try {
+            return model?.getDesigner();
+          } catch {
+            return undefined;
+          }
+        })();
+        if (!designer) {
+          unsubscribeDesigner = undefined;
+          return;
         }
-      })();
-      if (!designer) {
-        return () => undefined;
-      }
-      designer.addEvent('loadSuccess', onChange);
+        designer.addEvent('loadSuccess', onChange);
+        unsubscribeDesigner = () => {
+          designer.removeEvent('loadSuccess', onChange);
+        };
+      };
+
+      bindToCurrentDesigner();
+      const modelWithChange = model as (Editor & {
+        onDesignerChange?: (listener: () => void) => () => void;
+      }) | undefined;
+      const unsubscribeModel = modelWithChange?.onDesignerChange?.(() => {
+        bindToCurrentDesigner();
+        onChange();
+      });
+
       return () => {
-        designer.removeEvent('loadSuccess', onChange);
+        unsubscribeDesigner?.();
+        unsubscribeModel?.();
       };
     },
     [model],
@@ -907,6 +928,7 @@ const AppBar = ({
               <Box sx={{ flexGrow: 1 }} />
             </>
           )}
+          {syncStatusSlot}
           {rightConfig.map((c, i) => (
             <ToolbarMenuItem
               // eslint-disable-next-line @eslint-react/no-array-index-key -- fixed order, independent from selection

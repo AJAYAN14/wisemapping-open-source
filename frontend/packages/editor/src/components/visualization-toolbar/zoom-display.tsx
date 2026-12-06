@@ -65,19 +65,38 @@ export const ZoomDisplay = ({ model }: ZoomDisplayProps): ReactElement => {
 
   const subscribe = useCallback(
     (onChange: () => void): (() => void) => {
-      const screenManager = (() => {
-        try {
-          return isMapLoaded ? model.getDesigner().getWorkSpace()?.getScreenManager() : undefined;
-        } catch {
-          return undefined;
+      let unsubscribeScreen: (() => void) | undefined;
+      const bindToCurrentScreen = () => {
+        unsubscribeScreen?.();
+        const screenManager = (() => {
+          try {
+            return isMapLoaded ? model.getDesigner().getWorkSpace()?.getScreenManager() : undefined;
+          } catch {
+            return undefined;
+          }
+        })();
+        if (!screenManager) {
+          unsubscribeScreen = undefined;
+          return;
         }
-      })();
-      if (!screenManager) {
-        return () => undefined;
-      }
-      screenManager.addEvent('update', onChange);
+        screenManager.addEvent('update', onChange);
+        unsubscribeScreen = () => {
+          screenManager.removeEvent('update', onChange);
+        };
+      };
+
+      bindToCurrentScreen();
+      const modelWithChange = model as Model & {
+        onDesignerChange?: (listener: () => void) => () => void;
+      };
+      const unsubscribeModel = modelWithChange.onDesignerChange?.(() => {
+        bindToCurrentScreen();
+        onChange();
+      });
+
       return () => {
-        screenManager.removeEvent('update', onChange);
+        unsubscribeScreen?.();
+        unsubscribeModel?.();
       };
     },
     [model, isMapLoaded],

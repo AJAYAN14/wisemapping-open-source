@@ -55,6 +55,7 @@ import { uploadBlobToMapAssets } from '../../utils/mapAssets';
 import { buildMapEditPath, buildMapHistoryViewPath } from '../../utils/mapPath';
 import { scheduleIdleMapsPreload } from '../../utils/editorPreload';
 import { finishMapOpenTrace, type MapOpenTimingRecord } from '../../utils/mapOpenTiming';
+import { useMapRealtimeSync, type SyncStatus } from '../../hooks/useMapRealtimeSync';
 
 const escapeXmlAttr = (value: string): string =>
   value
@@ -78,6 +79,7 @@ const buildPersistenceManagerForEditor = (
   initialVersion?: number,
   fallbackTitle?: string,
   editorName?: string,
+  clientId?: string,
 ): PersistenceManager => {
   let result: PersistenceManager;
   if (AppConfig.isRestClient()) {
@@ -94,6 +96,7 @@ const buildPersistenceManagerForEditor = (
         lockUrl: `${baseUrl}/api/restful/maps/{id}/lock`,
         jwt: token,
         version: initialVersion,
+        clientId,
       });
     } else {
       result = new LocalStorageManager(
@@ -212,6 +215,14 @@ const LoadedEditorPage = ({
   const [sessionExpired, setSessionExpired] = useState<boolean>(false);
   const [versionConflict, setVersionConflict] = useState<boolean>(false);
   const mapInfoRef = useRef<MapInfoImpl | undefined>(undefined);
+  const conflictCallbackRef = useRef<() => void>(() => setVersionConflict(true));
+  const clientId = useMemo(
+    () =>
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `wm-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+    [mapId],
+  );
 
   const account = useFetchAccount();
   const userLocale = AppI18n.getUserLocale(account?.locale);
@@ -293,7 +304,7 @@ const LoadedEditorPage = ({
   };
 
   const handleVersionConflict = useCallback(() => {
-    setVersionConflict(true);
+    conflictCallbackRef.current();
     queryClient.invalidateQueries({ queryKey: ['maps', 'metadata', mapId] });
     queryClient.invalidateQueries({ queryKey: ['maps', 'metadata-by-path'] });
   }, [mapId]);
@@ -331,6 +342,7 @@ const LoadedEditorPage = ({
         editorMetadata.mapMetadata.version,
         editorMetadata.mapMetadata.title,
         editorName,
+        clientId,
       ),
     [
       mapId,
@@ -340,6 +352,7 @@ const LoadedEditorPage = ({
       editorMetadata.mapMetadata.version,
       editorMetadata.mapMetadata.title,
       editorName,
+      clientId,
     ],
   );
 
@@ -393,6 +406,87 @@ const LoadedEditorPage = ({
   }, [mapTitle]);
 
   const isMapLoaded = Boolean(editorConfig.model?.isMapLoadded());
+  const syncEnabled =
+    AppConfig.isRestClient() &&
+    hid === undefined &&
+    (pageMode === 'edit' || pageMode === 'view-private');
+  const {
+    syncStatus,
+    syncToast,
+    conflictState,
+    isResolvingConflict,
+    reportSaveConflict,
+    acceptRemote,
+    overwriteRemote,
+    dismissToast,
+  } = useMapRealtimeSync({
+    mapId,
+    enabled: syncEnabled,
+    clientId,
+    editorModel: editorConfig.model,
+    isMapLoaded,
+    persistenceManager: persistence,
+    initialVersion: editorMetadata.mapMetadata.version,
+    onSessionExpired: () => setSessionExpired(true),
+  });
+
+  useEffect(() => {
+    if (syncEnabled) {
+      conflictCallbackRef.current = () => {
+        void reportSaveConflict();
+      };
+    } else {
+      conflictCallbackRef.current = () => {
+        setVersionConflict(true);
+      };
+    }
+  }, [syncEnabled, reportSaveConflict]);
+
+  const syncStatusMeta: Record<SyncStatus, { dot: string; label: string; title: string }> = {
+    synced: { dot: '#34C759', label: '已同步', title: '跨端实时同步已连接' },
+    syncing: { dot: '#007AFF', label: '同步中', title: '正在同步最新导图内容' },
+    offline: { dot: '#8E8E93', label: '离线', title: '当前网络离线，恢复后将自动同步' },
+    conflict: { dot: '#FF9F0A', label: '有冲突', title: '云端与本地同时有修改，请选择处理方式' },
+  };
+  const currentSyncMeta = syncStatusMeta[syncStatus];
+  const syncStatusSlot = syncEnabled ? (
+    <span
+      data-testid="map-sync-status"
+      data-sync-status={syncStatus}
+      title={currentSyncMeta.title}
+      aria-label={currentSyncMeta.title}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '5px',
+        height: '24px',
+        padding: '0 8px',
+        marginRight: '4px',
+        borderRadius: '999px',
+        fontSize: '11.5px',
+        fontWeight: 500,
+        lineHeight: 1,
+        whiteSpace: 'nowrap',
+        flexShrink: 0,
+        userSelect: 'none',
+        color: isDark ? 'rgba(245, 245, 247, 0.85)' : 'rgba(60, 60, 67, 0.85)',
+        background: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.045)',
+        border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(0, 0, 0, 0.06)',
+      }}
+    >
+      <span
+        style={{
+          width: '6.5px',
+          height: '6.5px',
+          borderRadius: '50%',
+          backgroundColor: currentSyncMeta.dot,
+          flexShrink: 0,
+        }}
+      />
+      <span>{currentSyncMeta.label}</span>
+    </span>
+  ) : undefined;
+
   const recordedPerfMapIdRef = useRef<number | undefined>(undefined);
   const [openPerfRecord, setOpenPerfRecord] = useState<MapOpenTimingRecord | undefined>(undefined);
 
@@ -454,6 +548,7 @@ const LoadedEditorPage = ({
       <VersionConflictDialog open={versionConflict} />
       <Editor
         config={editorConfig}
+        syncStatusSlot={syncStatusSlot}
         onAction={(action) => {
           setExportTopicId(undefined);
           setActiveDialog(action);
@@ -464,6 +559,135 @@ const LoadedEditorPage = ({
         }}
         themeVariantStorage={themeVariantStorage}
       />
+      {conflictState && (
+        <div
+          role="alert"
+          data-testid="map-sync-conflict-banner"
+          style={{
+            position: 'fixed',
+            top: 'calc(56px + env(safe-area-inset-top, 0px))',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 1350,
+            maxWidth: 'min(540px, calc(100vw - 24px))',
+            width: 'max-content',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '10px',
+            padding: '10px 14px',
+            borderRadius: '14px',
+            fontSize: '13px',
+            fontWeight: 500,
+            color: isDark ? '#F5F5F7' : '#1D1D1F',
+            background: isDark ? 'rgba(38, 38, 42, 0.94)' : 'rgba(255, 255, 255, 0.94)',
+            backdropFilter: 'blur(16px)',
+            WebkitBackdropFilter: 'blur(16px)',
+            border: isDark
+              ? '1px solid rgba(255, 159, 10, 0.45)'
+              : '1px solid rgba(255, 149, 0, 0.35)',
+            boxShadow: isDark ? '0 8px 28px rgba(0, 0, 0, 0.48)' : '0 8px 28px rgba(0, 0, 0, 0.14)',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+            <span
+              style={{
+                width: '8px',
+                height: '8px',
+                borderRadius: '50%',
+                backgroundColor: '#FF9F0A',
+                flexShrink: 0,
+              }}
+            />
+            云端已有更新版本（v{conflictState.serverVersion}），本端也有未保存修改
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              type="button"
+              data-testid="sync-conflict-accept-remote"
+              disabled={isResolvingConflict}
+              onClick={() => void acceptRemote()}
+              style={{
+                appearance: 'none',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '6px 11px',
+                fontSize: '12.5px',
+                fontWeight: 600,
+                cursor: isResolvingConflict ? 'not-allowed' : 'pointer',
+                backgroundColor: '#007AFF',
+                color: '#FFFFFF',
+                opacity: isResolvingConflict ? 0.65 : 1,
+              }}
+            >
+              拉取云端最新
+            </button>
+            <button
+              type="button"
+              data-testid="sync-conflict-overwrite-remote"
+              disabled={isResolvingConflict}
+              onClick={() => void overwriteRemote()}
+              style={{
+                appearance: 'none',
+                border: isDark ? '1px solid rgba(255,255,255,0.2)' : '1px solid rgba(0,0,0,0.16)',
+                borderRadius: '8px',
+                padding: '5px 10px',
+                fontSize: '12.5px',
+                fontWeight: 500,
+                cursor: isResolvingConflict ? 'not-allowed' : 'pointer',
+                backgroundColor: 'transparent',
+                color: isDark ? '#F5F5F7' : '#1D1D1F',
+                opacity: isResolvingConflict ? 0.65 : 1,
+              }}
+            >
+              用本地覆盖云端
+            </button>
+          </span>
+        </div>
+      )}
+      {syncToast && (
+        <button
+          type="button"
+          data-testid="map-sync-toast"
+          role="status"
+          aria-live="polite"
+          onClick={dismissToast}
+          style={{
+            appearance: 'none',
+            position: 'fixed',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            bottom: 'max(18px, env(safe-area-inset-bottom, 0px))',
+            zIndex: 1300,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '6px 12px',
+            borderRadius: '999px',
+            fontSize: '12px',
+            fontWeight: 500,
+            color: isDark ? '#F5F5F7' : '#1D1D1F',
+            background: isDark ? 'rgba(38, 38, 42, 0.88)' : 'rgba(255, 255, 255, 0.9)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
+            border: isDark ? '1px solid rgba(255, 255, 255, 0.14)' : '1px solid rgba(0, 0, 0, 0.08)',
+            boxShadow: isDark ? '0 4px 16px rgba(0, 0, 0, 0.4)' : '0 4px 16px rgba(0, 0, 0, 0.1)',
+            cursor: 'pointer',
+            userSelect: 'none',
+          }}
+        >
+          <span
+            style={{
+              width: '7px',
+              height: '7px',
+              borderRadius: '50%',
+              backgroundColor: '#34C759',
+              flexShrink: 0,
+            }}
+          />
+          {syncToast}
+        </button>
+      )}
       {openPerfRecord && (
         <button
           type="button"

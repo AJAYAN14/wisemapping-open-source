@@ -17,6 +17,8 @@
  */
 import { $assert } from './util/assert';
 import type Designer from './Designer';
+import type { ViewportSnapshot } from './Designer';
+import type Mindmap from './model/Mindmap';
 import buildDesigner from './DesignerBuilder';
 import DesignerOptionsBuilder from './DesignerOptionsBuilder';
 import type EditorRenderMode from './EditorRenderMode';
@@ -231,6 +233,10 @@ class MindplotWebComponent extends HTMLElementBase {
     return this._saveRequired;
   }
 
+  hasUnsavedChanges(): boolean {
+    return this._saveRequired;
+  }
+
   loadMap(id: string): Promise<void> {
     this._isLoaded = false;
     this.setSaveRequired(false);
@@ -238,6 +244,15 @@ class MindplotWebComponent extends HTMLElementBase {
     return this.getPersistence()
       .load(id)
       .then((mindmap) => this._designer!.loadMap(mindmap));
+  }
+
+  loadMindmapInstance(
+    mindmap: Mindmap,
+    options?: { preserveViewport?: ViewportSnapshot },
+  ): Promise<void> {
+    this._isLoaded = false;
+    this.setSaveRequired(false);
+    return this._designer!.loadMap(mindmap, options);
   }
 
   /**

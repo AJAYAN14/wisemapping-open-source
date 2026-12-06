@@ -211,4 +211,55 @@ describe('useSelection', () => {
     expect(() => render(<Probe model={model} />)).not.toThrow();
     expect(snapshot()).toBe('0/0/false');
   });
+
+  it('rebinds to a new designer when onDesignerChange fires', () => {
+    const listeners1: Listeners = {};
+    const listeners2: Listeners = {};
+    const changeListeners = new Set<() => void>();
+    const state = { topics: 1, useSecond: false };
+
+    const designer1 = {
+      addEvent: (event: string, cb: () => void) => {
+        listeners1[event] = [...(listeners1[event] ?? []), cb];
+      },
+      removeEvent: (event: string, cb: () => void) => {
+        listeners1[event] = (listeners1[event] ?? []).filter((c) => c !== cb);
+      },
+    };
+    const designer2 = {
+      addEvent: (event: string, cb: () => void) => {
+        listeners2[event] = [...(listeners2[event] ?? []), cb];
+      },
+      removeEvent: (event: string, cb: () => void) => {
+        listeners2[event] = (listeners2[event] ?? []).filter((c) => c !== cb);
+      },
+    };
+
+    const model = {
+      isMapLoadded: () => true,
+      getDesignerModel: () => ({
+        countSelectedTopics: () => state.topics,
+        countSelectedRelationships: () => 0,
+      }),
+      getDesigner: () => (state.useSecond ? designer2 : designer1),
+      onDesignerChange: (cb: () => void) => {
+        changeListeners.add(cb);
+        return () => changeListeners.delete(cb);
+      },
+    } as unknown as Model;
+
+    render(<Probe model={model} />);
+    expect(snapshot()).toBe('1/0/true');
+    expect(listeners1['onfocus']).toHaveLength(1);
+
+    act(() => {
+      state.useSecond = true;
+      state.topics = 4;
+      changeListeners.forEach((cb) => cb());
+    });
+
+    expect(snapshot()).toBe('4/0/true');
+    expect(listeners1['onfocus']).toHaveLength(0);
+    expect(listeners2['onfocus']).toHaveLength(1);
+  });
 });

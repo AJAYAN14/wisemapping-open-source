@@ -163,13 +163,13 @@ describe('RESTPersistenceManager', () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
-    it('keeps at most one write every 10 seconds', async () => {
+    it('keeps at most one write every 2 seconds', async () => {
       manager.saveMapXml('1', buildDoc('first'), '{}', false, buildEvents());
       pending[0]!.resolve(buildResponse(200));
       await flushPromises();
 
       manager.saveMapXml('1', buildDoc('second'), '{}', false, buildEvents());
-      jest.advanceTimersByTime(9999);
+      jest.advanceTimersByTime(1999);
       await flushPromises();
       expect(fetchMock).toHaveBeenCalledTimes(1);
 
@@ -464,6 +464,35 @@ describe('RESTPersistenceManager', () => {
       expect(afterConflict.onError).toHaveBeenCalledTimes(1);
       expect(afterConflict.onError.mock.calls[0][0].errorType).toBe('conflict');
       expect(errorHandler).toHaveBeenCalledTimes(2);
+    });
+
+    it('sends X-WiseMapping-Client-Id header, notifies save listeners, and supports setVersion/clearConflict', async () => {
+      const syncedManager = new RESTPersistenceManager({
+        documentUrl: '/maps/{id}/document',
+        revertUrl: '/maps/{id}/revert',
+        lockUrl: '/maps/{id}/lock',
+        version: 1,
+        clientId: 'client-abc',
+      });
+      const onStart = jest.fn();
+      const onSuccess = jest.fn();
+      syncedManager.addSaveStartListener(onStart);
+      syncedManager.addSaveSuccessListener(onSuccess);
+
+      syncedManager.saveMapXml('1', buildDoc('hello'), '{}', false, buildEvents());
+      expect(onStart).toHaveBeenCalledWith('1');
+      const init = fetchMock.mock.calls[0][1] as RequestInit;
+      expect((init.headers as Record<string, string>)['X-WiseMapping-Client-Id']).toBe(
+        'client-abc',
+      );
+
+      pending[0]!.resolve(buildResponse(204, '', undefined, { 'X-Mindmap-Version': '2' }));
+      await flushPromises();
+      expect(onSuccess).toHaveBeenCalledWith({ mapId: '1', version: 2 });
+
+      syncedManager.setVersion('1', 9);
+      expect(syncedManager.getVersion('1')).toBe(9);
+      syncedManager.clearConflict('1');
     });
   });
 });

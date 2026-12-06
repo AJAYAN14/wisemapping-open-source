@@ -90,6 +90,8 @@ export type ViewportInsets = { top?: number; right?: number; bottom?: number; le
 
 export type ZoomToFitOptions = { insets?: ViewportInsets };
 
+export type ViewportSnapshot = { zoom: number; origin: PositionType };
+
 /** The payload of 'featureEdit': open the link or note editor of a topic, or close it. */
 export type FeatureEditEvent = { event: 'link' | 'note'; topic: Topic } | { event: 'close' };
 
@@ -1295,7 +1297,7 @@ class Designer extends EventDispispatcher<DesignerEvents> {
     return { zoom: model.getZoom() };
   }
 
-  loadMap(mindmap: Mindmap): Promise<void> {
+  loadMap(mindmap: Mindmap, options?: { preserveViewport?: ViewportSnapshot }): Promise<void> {
     // A late caller (a React effect after unmount) can reach a disposed designer: ignore it.
     if (this._disposed) {
       return Promise.resolve();
@@ -1354,8 +1356,12 @@ class Designer extends EventDispispatcher<DesignerEvents> {
       dispatcher.endBatch();
       throw e;
     }
-    // Keep the central topic visible without selecting it on initial load.
-    this.ensureNodeVisible(centralTopic);
+    if (options?.preserveViewport) {
+      this._canvas.setViewport(options.preserveViewport.zoom, options.preserveViewport.origin);
+    } else {
+      // Keep the central topic visible without selecting it on initial load.
+      this.ensureNodeVisible(centralTopic);
+    }
 
     const rendered = this._canvas.enableQueueRender(false).finally(() => {
       try {
@@ -1396,8 +1402,31 @@ class Designer extends EventDispispatcher<DesignerEvents> {
 
       // Finally, sort the map ...
       this._layoutEventBus.fireEvent('forceLayout');
+      if (options?.preserveViewport) {
+        this.restoreViewportSnapshot(options.preserveViewport);
+      }
       this.fireEvent('loadSuccess');
     });
+  }
+
+  getViewportSnapshot(): ViewportSnapshot {
+    return {
+      zoom: this._canvas.getZoom(),
+      origin: this._canvas.getCoordOrigin(),
+    };
+  }
+
+  restoreViewportSnapshot(snapshot: ViewportSnapshot): void {
+    this._canvas.setViewport(snapshot.zoom, snapshot.origin);
+    this._updateViewportCulling();
+  }
+
+  isUserInteracting(): boolean {
+    return (
+      this._topicEventDispatcher.isVisible() ||
+      this._canvas.isGestureActive() ||
+      Boolean(this._dragManager?.isDragInProcess())
+    );
   }
 
   /**

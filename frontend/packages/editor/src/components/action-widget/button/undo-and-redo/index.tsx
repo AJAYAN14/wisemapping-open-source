@@ -31,6 +31,7 @@ type UndoAndRedo = {
 
 const UndoAndRedo = ({ configuration, disabledCondition, model }: UndoAndRedo): ReactElement => {
   const [disabled, setDisabled] = useState(true);
+  const [designerVersion, setDesignerVersion] = useState(0);
   const mapLoaded = model?.isMapLoadded() ?? false;
 
   // The parent passes a new condition on every render: read the latest one from a ref, so that
@@ -39,6 +40,19 @@ const UndoAndRedo = ({ configuration, disabledCondition, model }: UndoAndRedo): 
   useEffect(() => {
     disabledConditionRef.current = disabledCondition;
   }, [disabledCondition]);
+
+  useEffect(() => {
+    const modelWithChange = model as (Editor & {
+      onDesignerChange?: (listener: () => void) => () => void;
+    }) | undefined;
+    if (!modelWithChange?.onDesignerChange) {
+      return undefined;
+    }
+    return modelWithChange.onDesignerChange(() => {
+      setDisabled(true);
+      setDesignerVersion((v) => v + 1);
+    });
+  }, [model]);
 
   // Subscribes again when the model changes, or once its map has loaded. The button starts
   // disabled for each subscription: the previous model's undo steps say nothing about this one ...
@@ -60,7 +74,7 @@ const UndoAndRedo = ({ configuration, disabledCondition, model }: UndoAndRedo): 
       designer.removeEvent('modelUpdate', handleUpdate);
       setDisabled(true);
     };
-  }, [model, mapLoaded]);
+  }, [model, mapLoaded, designerVersion]);
 
   return (
     <ToolbarMenuItem

@@ -48,6 +48,7 @@ import {
 } from './lib/validators.js';
 import { createOAuthHandler } from './oauth.js';
 import type { OAuthHandlerDeps } from './oauth.js';
+import { broadcastMapUpdate, getRealtimeClientConfig } from './lib/realtime.js';
 
 export interface ApiHandlerDeps {
   repo?: MindmapRepository;
@@ -164,6 +165,14 @@ function handleError(req: Request, err: unknown): Response {
 
 function parseMinorParam(url: URL): boolean {
   return url.searchParams.get('minor')?.toLowerCase() === 'true';
+}
+
+function extractClientId(req: Request): string | undefined {
+  const raw = req.headers.get('x-wisemapping-client-id')?.trim();
+  if (!raw || raw.length > 64) {
+    return undefined;
+  }
+  return raw;
 }
 
 export function createApiHandler(
@@ -730,6 +739,12 @@ export function createApiHandler(
         const historyId: number | 'latest' =
           rawHid === 'latest' ? 'latest' : parsePositiveInt(rawHid, 'historyId');
         const result = await repo.revertHistory(user, mapId, historyId);
+        await broadcastMapUpdate(user.uid, {
+          mapId,
+          version: result.version,
+          updatedAt: new Date().toISOString(),
+          ...(extractClientId(req) ? { clientId: extractClientId(req) } : {}),
+        });
         return emptyResponse(req, 204, {
           'X-Mindmap-Version': String(result.version),
         });
@@ -772,6 +787,35 @@ export function createApiHandler(
         }
         await repo.addLabelToMap(user, mapId, parsed);
         return emptyResponse(req, 200);
+      }
+
+      // GET /maps/{id}/sync
+      const syncMatch = /^\/maps\/([^/]+)\/sync$/.exec(path);
+      if (syncMatch && method === 'GET') {
+        const mapId = parsePositiveInt(syncMatch[1], 'mapId');
+        const state = repo.getMapSyncState
+          ? await repo.getMapSyncState(user, mapId)
+          : await (async () => {
+              const found = await repo.getMap(user, mapId);
+              return {
+                version: found.version,
+                lastModificationTime: found.lastModificationTime,
+              };
+            })();
+        return jsonResponse(
+          req,
+          200,
+          {
+            mapId,
+            version: state.version,
+            lastModificationTime: state.lastModificationTime,
+            realtime: getRealtimeClientConfig(user.uid, mapId),
+          },
+          {
+            'X-Mindmap-Version': String(state.version),
+            'Cache-Control': 'no-store',
+          },
+        );
       }
 
       // GET /maps/{id}/metadata
@@ -828,6 +872,14 @@ export function createApiHandler(
           expectedVersion,
         });
 
+        const clientId = extractClientId(req);
+        await broadcastMapUpdate(user.uid, {
+          mapId,
+          version: result.version,
+          updatedAt: result.lastModificationTime ?? new Date().toISOString(),
+          ...(clientId ? { clientId } : {}),
+        });
+
         return emptyResponse(req, 204, {
           'X-Mindmap-Version': String(result.version),
         });
@@ -867,6 +919,13 @@ export function createApiHandler(
             xml: xmlCheck.trimmed,
             minor: false,
             expectedVersion,
+          });
+          const clientId = extractClientId(req);
+          await broadcastMapUpdate(user.uid, {
+            mapId,
+            version: result.version,
+            updatedAt: result.lastModificationTime ?? new Date().toISOString(),
+            ...(clientId ? { clientId } : {}),
           });
           return emptyResponse(req, 200, {
             'X-Mindmap-Version': String(result.version),
@@ -1158,6 +1217,16 @@ export function createApiHandler(
             minor,
             expectedVersion,
           });
+
+          if (validatedXml !== undefined) {
+            const clientId = extractClientId(req);
+            await broadcastMapUpdate(user.uid, {
+              mapId,
+              version: result.version,
+              updatedAt: result.lastModificationTime ?? new Date().toISOString(),
+              ...(clientId ? { clientId } : {}),
+            });
+          }
 
           return emptyResponse(req, 204, {
             'X-Mindmap-Version': String(result.version),

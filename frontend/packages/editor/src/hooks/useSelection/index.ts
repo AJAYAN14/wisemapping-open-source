@@ -83,19 +83,38 @@ const createSelectionStore = (model: Model | undefined): SelectionStore => {
   let cached = read(model);
   return {
     subscribe: (onChange) => {
-      const designer = (() => {
-        try {
-          return model?.getDesigner();
-        } catch {
-          return undefined;
+      let unsubscribeDesigner: (() => void) | undefined;
+      const bindToCurrentDesigner = () => {
+        unsubscribeDesigner?.();
+        const designer = (() => {
+          try {
+            return model?.getDesigner();
+          } catch {
+            return undefined;
+          }
+        })();
+        if (!designer) {
+          unsubscribeDesigner = undefined;
+          return;
         }
-      })();
-      if (!designer) {
-        return () => undefined;
-      }
-      SELECTION_EVENTS.forEach((event) => designer.addEvent(event, onChange));
+        SELECTION_EVENTS.forEach((event) => designer.addEvent(event, onChange));
+        unsubscribeDesigner = () => {
+          SELECTION_EVENTS.forEach((event) => designer.removeEvent(event, onChange));
+        };
+      };
+
+      bindToCurrentDesigner();
+      const modelWithChange = model as (Model & {
+        onDesignerChange?: (listener: () => void) => () => void;
+      }) | undefined;
+      const unsubscribeModel = modelWithChange?.onDesignerChange?.(() => {
+        bindToCurrentDesigner();
+        onChange();
+      });
+
       return () => {
-        SELECTION_EVENTS.forEach((event) => designer.removeEvent(event, onChange));
+        unsubscribeDesigner?.();
+        unsubscribeModel?.();
       };
     },
     getSnapshot: () => {

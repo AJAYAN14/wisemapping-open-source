@@ -44,12 +44,21 @@ class RESTPersistenceManager extends PersistenceManager {
 
   private _conflictedMaps = new Set<string>();
 
+  private clientId: string | undefined;
+
+  private _saveStartListeners = new Set<(mapId: string) => void>();
+
+  private _saveSuccessListeners = new Set<
+    (info: { mapId: string; version: number | undefined }) => void
+  >();
+
   constructor(options: {
     documentUrl: string;
     revertUrl: string;
     lockUrl: string;
     jwt?: string | undefined;
     version?: number | undefined;
+    clientId?: string | undefined;
   }) {
     $assert(options.documentUrl, 'documentUrl can not be null');
     $assert(options.revertUrl, 'revertUrl can not be null');
@@ -60,6 +69,7 @@ class RESTPersistenceManager extends PersistenceManager {
     this.revertUrl = options.revertUrl;
     this.lockUrl = options.lockUrl;
     this.jwt = options.jwt;
+    this.clientId = options.clientId;
     if (typeof options.version === 'number' && Number.isFinite(options.version)) {
       this._initialVersion = options.version;
     }
@@ -70,6 +80,36 @@ class RESTPersistenceManager extends PersistenceManager {
       return this._versions.get(mapId);
     }
     return this._initialVersion;
+  }
+
+  setVersion(mapId: string, version: number): void {
+    if (Number.isInteger(version) && version >= 1) {
+      this._versions.set(mapId, version);
+    }
+  }
+
+  clearConflict(mapId: string): void {
+    this._conflictedMaps.delete(mapId);
+  }
+
+  isSaveInFlight(): boolean {
+    return this._saveInFlight;
+  }
+
+  addSaveStartListener(listener: (mapId: string) => void): () => void {
+    this._saveStartListeners.add(listener);
+    return () => {
+      this._saveStartListeners.delete(listener);
+    };
+  }
+
+  addSaveSuccessListener(
+    listener: (info: { mapId: string; version: number | undefined }) => void,
+  ): () => void {
+    this._saveSuccessListeners.add(listener);
+    return () => {
+      this._saveSuccessListeners.delete(listener);
+    };
   }
 
   private static _parseVersionHeader(response: Response): number | undefined {
@@ -89,7 +129,7 @@ class RESTPersistenceManager extends PersistenceManager {
   // pending save of the latest payload; every caller is notified when that save completes.
   // An urgent save (a flush, e.g. when leaving the editor) skips the interval, but still never
   // overlaps the request in flight.
-  private static readonly MIN_SAVE_INTERVAL_MS = 10000;
+  private static readonly MIN_SAVE_INTERVAL_MS = 2000;
 
   // Browsers cap the bodies of all the in flight keepalive requests at 64 KB. Leave some room for
   // the unlock request; larger saves are sent as regular requests.
@@ -148,6 +188,10 @@ class RESTPersistenceManager extends PersistenceManager {
     if (currentVersion !== undefined) {
       headers['X-Mindmap-Version'] = String(currentVersion);
     }
+    if (this.clientId) {
+      headers['X-WiseMapping-Client-Id'] = this.clientId;
+    }
+    this._saveStartListeners.forEach((listener) => listener(mapId));
     const payload = currentVersion !== undefined ? { ...data, version: currentVersion } : data;
     // Blob helps to reduce the memory on large payload.
     const body = new Blob([JSON.stringify(payload)], { type: 'text/plain' });
@@ -208,6 +252,10 @@ class RESTPersistenceManager extends PersistenceManager {
           if (error) {
             this._handleError(error, [...events, ...droppedEvents]);
           } else {
+            const nextVersion = this.getVersion(mapId);
+            this._saveSuccessListeners.forEach((listener) =>
+              listener({ mapId, version: nextVersion }),
+            );
             events.forEach((e) => e.onSuccess());
           }
         } finally {

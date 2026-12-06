@@ -252,6 +252,14 @@ class Canvas {
     return this._isReadOnly;
   }
 
+  isGestureActive(): boolean {
+    return Boolean(this._cancelPan || this._cancelPinch);
+  }
+
+  setViewport(zoom: number, origin: PositionType): void {
+    this._applyViewport(zoom, origin.x, origin.y);
+  }
+
   private _createWorkspace(): Workspace2D {
     // Initialize workspace ...
     const browserVisibleSize = this._screenManager.getVisibleBrowserSize();
