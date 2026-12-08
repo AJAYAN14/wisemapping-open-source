@@ -65,6 +65,8 @@ interface MapsListToolbarProps {
   selectedCount: number;
   selectedMapsCount?: number | undefined;
   selectedFoldersCount?: number | undefined;
+  selectableCount?: number | undefined;
+  onSelectAll?: ((checked: boolean) => void) | undefined;
   onDeleteSelected: () => void;
   onLabelSelected: () => void;
   onMoveSelected?: (() => void) | undefined;
@@ -101,6 +103,8 @@ export const MapsListToolbar = ({
   selectedCount,
   selectedMapsCount,
   selectedFoldersCount,
+  selectableCount = 0,
+  onSelectAll,
   onDeleteSelected,
   onLabelSelected,
   onMoveSelected,
@@ -167,16 +171,43 @@ export const MapsListToolbar = ({
     return () => observer.disconnect();
   }, [measureThumb]);
 
+  const selectAllShortcutLabel = isMacPlatform ? '⌘A' : 'Ctrl+A';
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         searchInputRef.current?.focus();
+        return;
+      }
+
+      if (
+        onSelectAll &&
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'a'
+      ) {
+        const target = event.target as HTMLElement | null;
+        const isEditable = Boolean(
+          target &&
+            (target.tagName === 'INPUT' ||
+              target.tagName === 'TEXTAREA' ||
+              target.tagName === 'SELECT' ||
+              target.isContentEditable),
+        );
+        if (isEditable || document.querySelector('[role="dialog"]')) {
+          return;
+        }
+        event.preventDefault();
+        if (selectableCount > 0) {
+          onSelectAll(true);
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [onSelectAll, selectableCount]);
 
   const showPrimaryTabs = Boolean(
     onFilterChange && (!filter || filter.type === 'all' || filter.type === 'folder'),
@@ -206,12 +237,33 @@ export const MapsListToolbar = ({
     selectedMapsCount ?? Math.max(0, selectedCount - effectiveFoldersCount);
   const isFoldersOnly = effectiveFoldersCount > 0 && effectiveMapsCount === 0;
   const isMixedSelection = effectiveFoldersCount > 0 && effectiveMapsCount > 0;
+  const allSelected = selectableCount > 0 && selectedCount >= selectableCount;
 
   return (
     <ListToolbar variant="dense">
       <ToolbarActions>
         {selectedCount > 0 ? (
           <>
+            {onSelectAll && selectableCount > 0 && (
+              <Tooltip
+                arrow={true}
+                title={allSelected ? '取消全选' : `全选 (${selectAllShortcutLabel})`}
+              >
+                <BulkActionButton
+                  size="medium"
+                  variant="text"
+                  type="button"
+                  disableElevation={true}
+                  onClick={() => onSelectAll(!allSelected)}
+                  startIcon={
+                    <GoogleIcon name={allSelected ? 'deselect' : 'select_all'} size={18} />
+                  }
+                >
+                  <span className="button-text">{allSelected ? '取消全选' : '全选'}</span>
+                </BulkActionButton>
+              </Tooltip>
+            )}
+
             {!isMixedSelection && (
               <Tooltip
                 arrow={true}

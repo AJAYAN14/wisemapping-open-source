@@ -22,14 +22,11 @@ import { useQuery } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
-import CardContent from '@mui/material/CardContent';
 import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableRow from '@mui/material/TableRow';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import type { Theme } from '@mui/material/styles';
 import { GoogleIcon } from '../../common/google-symbol';
-import { RADIUS_LG } from '../appleDesign';
+import { appleColors, isDarkTheme, RADIUS_LG } from '../appleDesign';
 import { ErrorInfo, Folder, MapInfo } from '../../../classes/client';
 import { ClientContext } from '../../../classes/provider/client-context';
 import { buildLoginRedirectUrl, isAuthErrorInfo, leaveTo } from '../../../utils/redirect';
@@ -64,6 +61,7 @@ import {
   isFolderFilter,
 } from './model';
 import {
+  EmptyStateBox,
   ListPagination,
   ListPaper,
   ListRoot,
@@ -348,6 +346,14 @@ export const MapsList = ({
     />
   );
 
+  const emptyIcon = !mapsLoadFailed && message ? (
+    <GoogleIcon
+      name={isFolderView && !search ? 'folder_open' : 'search_off'}
+      size={40}
+      style={{ opacity: 0.4 }}
+    />
+  ) : null;
+
   const cards = isLoadingMaps ? (
     <div data-testid="maps-loading" aria-busy="true">
       {Array.from({ length: 5 }).map((_, index) => (
@@ -358,12 +364,10 @@ export const MapsList = ({
       ))}
     </div>
   ) : message ? (
-    <Card
-      elevation={0}
-      sx={{ borderRadius: RADIUS_LG, margin: '10px 14px', border: 'none' }}
-    >
-      <CardContent sx={{ textAlign: 'center', py: 4, fontWeight: 500 }}>{message}</CardContent>
-    </Card>
+    <EmptyStateBox>
+      {emptyIcon}
+      <div>{message}</div>
+    </EmptyStateBox>
   ) : (
     <>
       {pagedFolders.map((folder) => (
@@ -410,11 +414,19 @@ export const MapsList = ({
   ) : message ? (
     <Card
       elevation={0}
-      sx={{ borderRadius: RADIUS_LG, border: 'none' }}
+      sx={(theme) => ({
+        flex: '1 0 auto',
+        display: 'flex',
+        flexDirection: 'column',
+        borderRadius: RADIUS_LG,
+        border: 'none',
+        boxShadow: appleColors(isDarkTheme(theme)).shadowSubtle,
+      })}
     >
-      <CardContent sx={{ textAlign: 'center', py: 6, fontWeight: 500, color: 'text.secondary' }}>
-        {message}
-      </CardContent>
+      <EmptyStateBox>
+        {emptyIcon}
+        <div>{message}</div>
+      </EmptyStateBox>
     </Card>
   ) : (
     <MapsGrid data-testid="maps-grid">
@@ -452,63 +464,62 @@ export const MapsList = ({
   );
 
   const table = (
-    <ListTable size="small" stickyHeader>
-      <MapsTableHead
-        numSelected={totalSelectedCount}
-        rowCount={childFolders.length + filteredMaps.length}
-        order={order}
-        orderBy={orderBy}
-        onSelectAll={selectAll}
-        onRequestSort={requestSort}
-      />
-      <TableBody data-testid={isLoadingMaps ? 'maps-loading' : undefined} aria-busy={isLoadingMaps}>
-        {isLoadingMaps ? (
-          <MapsListSkeleton rowsPerPage={rowsPerPage} />
-        ) : message ? (
-          <TableRow>
-            <TableCell
-              colSpan={7}
-              sx={{ textAlign: 'center', py: 6, fontWeight: 600, color: 'text.secondary' }}
-            >
-              {message}
-            </TableCell>
-          </TableRow>
-        ) : (
-          <>
-            {pagedFolders.map((folder) => (
-              <FolderRow
-                key={`folder-${folder.id}`}
-                folder={folder}
-                count={folderCounts?.get(folder.id)}
-                selected={selectedFolders.includes(folder.id)}
-                hasAnySelected={totalSelectedCount > 0}
-                onToggleSelected={toggleFolderSelected}
-                onOpenFolder={handleOpenFolder}
-                onOpenMenu={handleOpenFolderMenu}
-                onContextMenu={handleFolderContextMenu}
-                onDropMaps={onDropMapsToFolder}
-              />
-            ))}
-            {pagedMaps.map((map) => (
-              <MapRow
-                key={map.id}
-                map={map}
-                selected={selected.includes(map.id)}
-                timeField={timeField}
-                showFolderPath={!isFolderView}
-                onToggleSelected={toggleSelected}
-                onStar={handleStar}
-                onOpenMenu={handleOpenMenu}
-                onRemoveLabel={handleRemoveLabel}
-                onOpenFolder={mapOpenFolderHandler}
-                onContextMenu={handleContextMenu}
-                onDragStart={handleDragStart}
-              />
-            ))}
-          </>
-        )}
-      </TableBody>
-    </ListTable>
+    <>
+      <ListTable size="small" stickyHeader>
+        <MapsTableHead
+          numSelected={totalSelectedCount}
+          rowCount={childFolders.length + filteredMaps.length}
+          order={order}
+          orderBy={orderBy}
+          onSelectAll={selectAll}
+          onRequestSort={requestSort}
+        />
+        <TableBody data-testid={isLoadingMaps ? 'maps-loading' : undefined} aria-busy={isLoadingMaps}>
+          {isLoadingMaps ? (
+            <MapsListSkeleton rowsPerPage={rowsPerPage} />
+          ) : message ? null : (
+            <>
+              {pagedFolders.map((folder) => (
+                <FolderRow
+                  key={`folder-${folder.id}`}
+                  folder={folder}
+                  count={folderCounts?.get(folder.id)}
+                  selected={selectedFolders.includes(folder.id)}
+                  hasAnySelected={totalSelectedCount > 0}
+                  onToggleSelected={toggleFolderSelected}
+                  onOpenFolder={handleOpenFolder}
+                  onOpenMenu={handleOpenFolderMenu}
+                  onContextMenu={handleFolderContextMenu}
+                  onDropMaps={onDropMapsToFolder}
+                />
+              ))}
+              {pagedMaps.map((map) => (
+                <MapRow
+                  key={map.id}
+                  map={map}
+                  selected={selected.includes(map.id)}
+                  timeField={timeField}
+                  showFolderPath={!isFolderView}
+                  onToggleSelected={toggleSelected}
+                  onStar={handleStar}
+                  onOpenMenu={handleOpenMenu}
+                  onRemoveLabel={handleRemoveLabel}
+                  onOpenFolder={mapOpenFolderHandler}
+                  onContextMenu={handleContextMenu}
+                  onDragStart={handleDragStart}
+                />
+              ))}
+            </>
+          )}
+        </TableBody>
+      </ListTable>
+      {!isLoadingMaps && message && (
+        <EmptyStateBox>
+          {emptyIcon}
+          <div>{message}</div>
+        </EmptyStateBox>
+      )}
+    </>
   );
 
   return (
@@ -529,7 +540,7 @@ export const MapsList = ({
         onMoveFolder={onMoveFolder}
         onDeleteFolder={onDeleteFolder}
       />
-      <ListPaper ref={listPaperRef} elevation={0}>
+      <ListPaper ref={listPaperRef} elevation={0} sx={pagination ? { pb: '64px' } : undefined}>
         <MapsListToolbar
           filter={filter}
           totalCount={filteredMaps.length}
@@ -538,6 +549,8 @@ export const MapsList = ({
           selectedCount={totalSelectedCount}
           selectedMapsCount={selected.length}
           selectedFoldersCount={selectedFolders.length}
+          selectableCount={totalItemCount}
+          onSelectAll={selectAll}
           onDeleteSelected={() => {
             if (selectedFolders.length > 0 && selected.length === 0) {
               setBulkFolderDialog('delete');
@@ -575,7 +588,12 @@ export const MapsList = ({
 
         {useCardView ? (
           <ListTableContainer>
-            <div data-testid="maps-cards">{cards}</div>
+            <div
+              data-testid="maps-cards"
+              style={{ display: 'flex', flexDirection: 'column', flex: '1 0 auto' }}
+            >
+              {cards}
+            </div>
           </ListTableContainer>
         ) : (
           <ViewTransitionStage
@@ -585,6 +603,7 @@ export const MapsList = ({
               <div
                 tabIndex={0}
                 role="region"
+                style={{ display: 'flex', flexDirection: 'column', flex: '1 0 auto' }}
                 aria-label={intl.formatMessage({
                   id: 'common.maps-list',
                   defaultMessage: 'Maps list',
@@ -611,9 +630,7 @@ export const MapsList = ({
           (useCardView ? (
             <PaginationMobile>{pagination}</PaginationMobile>
           ) : (
-            <PaginationDesktop sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
-              {pagination}
-            </PaginationDesktop>
+            <PaginationDesktop>{pagination}</PaginationDesktop>
           ))}
       </ListPaper>
       <ActionDispatcher

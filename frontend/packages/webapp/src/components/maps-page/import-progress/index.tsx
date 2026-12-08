@@ -65,7 +65,7 @@ const STAGE_TITLES: Record<ImportStage, string> = {
 
 const STAGE_DESCRIPTIONS: Record<ImportStage, string> = {
   reading: '正在校验并载入本地思维导图数据',
-  parsing: '正在提取主题分支、关联关系与图文素材',
+  parsing: '正在提取主题分支与关联关系',
   saving: '正在存入云端数据库并准备画布',
   duplicate: '当前位置已存在同名思维导图，请选择覆盖或跳过',
   success: '导图已安全同步到云端，请选择下一步操作',
@@ -136,6 +136,10 @@ export const ImportProgressDialog: React.FC<ImportProgressDialogProps> = ({
   const displayPath = currentPath || fileName;
 
   const canDismiss = isError || isSuccess || isDuplicate;
+
+  const isImageProcessing = Boolean(
+    detailText && (detailText.includes('图片') || detailText.includes('AVIF')),
+  );
 
   return (
     <Dialog
@@ -387,7 +391,8 @@ export const ImportProgressDialog: React.FC<ImportProgressDialogProps> = ({
                   color: isDark ? '#787880' : '#86868B',
                 }}
               >
-                已用时 {elapsedSeconds} 秒 · 图片正在并发上传，请勿关闭页面
+                已用时 {elapsedSeconds} 秒 ·{' '}
+                {isImageProcessing ? '图片正在并发上传，请勿关闭页面' : '正在处理中，请勿关闭页面'}
               </Typography>
             )}
           </Box>

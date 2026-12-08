@@ -257,7 +257,7 @@ const MapsPage = (): ReactElement => {
           ...prev,
           stage: 'parsing',
           progress: 40,
-          detailText: '正在解析思维导图结构与图文素材...',
+          detailText: '正在解析思维导图结构...',
         }));
 
         const { default: TextImporterFactory } =
@@ -288,7 +288,7 @@ const MapsPage = (): ReactElement => {
           ...prev,
           stage: 'saving',
           progress: 55,
-          detailText: '正在检测并准备外置图片...',
+          detailText: '正在准备导图数据...',
         }));
 
         const content = await externalizeXmlInlineImages(importedXml, client, (p) => {
@@ -1081,6 +1081,7 @@ const MapsPage = (): ReactElement => {
           </WorkspaceTopBar>
           <section
             aria-label={intl.formatMessage({ id: 'common.maps-list', defaultMessage: 'Maps list' })}
+            style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
           >
             <MapsList
               filter={filter}

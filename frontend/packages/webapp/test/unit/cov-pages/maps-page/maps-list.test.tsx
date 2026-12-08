@@ -459,6 +459,39 @@ describe('MapsList', () => {
     expect(screen.queryByRole('button', { name: 'Delete selected' })).toBeNull();
   });
 
+  test('bulk toolbar "全选" selects all items and toggles to "取消全选"', async () => {
+    renderList({ type: 'all' });
+    await screen.findAllByText('Alpha plan');
+
+    // Select one map so bulk toolbar appears (including in grid/card views without table header).
+    fireEvent.click(checkboxFor('Alpha plan'));
+    const selectAllBtn = screen.getByRole('button', { name: /全选/ });
+    fireEvent.click(selectAllBtn);
+
+    expect(checkboxFor('Alpha plan').checked).toBe(true);
+    expect(checkboxFor('Beta notes').checked).toBe(true);
+    expect(checkboxFor('Gamma ideas').checked).toBe(true);
+
+    const deselectAllBtn = screen.getByRole('button', { name: '取消全选' });
+    fireEvent.click(deselectAllBtn);
+    expect(checkboxFor('Alpha plan').checked).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Delete selected' })).toBeNull();
+  });
+
+  test('Ctrl+A selects all listed maps, but not when focused inside an input', async () => {
+    renderList({ type: 'all' });
+    await screen.findAllByText('Alpha plan');
+
+    const searchInput = screen.getByRole('textbox', { name: 'Search maps' });
+    fireEvent.keyDown(searchInput, { key: 'a', ctrlKey: true });
+    expect(checkboxFor('Alpha plan').checked).toBe(false);
+
+    fireEvent.keyDown(window, { key: 'a', ctrlKey: true });
+    expect(checkboxFor('Alpha plan').checked).toBe(true);
+    expect(checkboxFor('Beta notes').checked).toBe(true);
+    expect(checkboxFor('Gamma ideas').checked).toBe(true);
+  });
+
   test('the star button flips the starred flag through the client', async () => {
     const { client } = renderList();
     await screen.findAllByText('Alpha plan');

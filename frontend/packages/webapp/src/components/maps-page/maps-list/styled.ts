@@ -39,6 +39,7 @@ import {
   RADIUS_SM,
   appleColors,
   applePressMixin,
+  glassMaterialMixin,
   isDarkTheme,
 } from '../appleDesign';
 import { BodyCell, CompactCardHeader, MapCardRoot } from './shared.styled';
@@ -49,11 +50,19 @@ export { BodyCell, CompactCardHeader, MapCardRoot };
 
 export const ListRoot = styled('div')({
   width: '100%',
+  display: 'flex',
+  flexDirection: 'column',
+  flex: '1 0 auto',
+  minHeight: 0,
 });
 
 export const ListPaper = styled(Paper)(({ theme }) => ({
   maxWidth: '1440px',
   width: '100%',
+  display: 'flex',
+  flexDirection: 'column',
+  flex: '1 0 auto',
+  minHeight: 0,
   boxSizing: 'border-box',
   margin: '0 auto 8px auto',
   paddingLeft: '24px',
@@ -616,18 +625,29 @@ export const ToolbarEnd = styled('div')({
   justifyContent: 'flex-end',
 });
 
-export const PaginationDesktop = styled('div')({
-  display: 'block',
+/** Floating fixed pill at the bottom-right of the viewport on desktop. */
+export const PaginationDesktop = styled('div')(({ theme }) => ({
+  position: 'fixed',
+  bottom: 'max(20px, env(safe-area-inset-bottom, 0px))',
+  right: 'max(24px, env(safe-area-inset-right, 0px))',
+  zIndex: theme.zIndex.appBar,
+  display: 'flex',
+  justifyContent: 'flex-end',
+  pointerEvents: 'none',
   backgroundColor: 'transparent',
-});
+}));
 
-/** Below the cards, where the toolbar has no room for it. */
+/** Floating fixed pill centered at the bottom of the viewport on narrow screens. */
 export const PaginationMobile = styled('div')(({ theme }) => ({
+  position: 'fixed',
+  left: 0,
+  right: 0,
+  bottom: 'max(16px, env(safe-area-inset-bottom, 0px))',
+  zIndex: theme.zIndex.appBar,
   display: 'flex',
   justifyContent: 'center',
-  marginTop: theme.spacing(2),
-  marginLeft: theme.spacing(2),
-  marginRight: theme.spacing(2),
+  paddingInline: theme.spacing(2),
+  pointerEvents: 'none',
   backgroundColor: 'transparent',
 }));
 
@@ -637,17 +657,18 @@ export const ListPagination = styled(TablePagination)(({ theme }) => {
   return {
     width: 'auto',
     display: 'inline-flex',
-    backgroundColor: c.surface,
-    border: 'none',
-    borderRadius: RADIUS_MD,
+    pointerEvents: 'auto',
+    ...glassMaterialMixin(c.sidebarGlass, c.sidebarSolid, 18),
+    border: `1px solid ${c.hairline}`,
+    borderRadius: '999px',
     padding: 0,
     margin: 0,
-    boxShadow: c.shadowSubtle,
+    boxShadow: c.shadowFloat,
     fontFamily: APPLE_FONT_STACK,
     '& .MuiTablePagination-toolbar': {
-      minHeight: '34px',
-      paddingLeft: '12px',
-      paddingRight: '6px',
+      minHeight: '38px',
+      paddingLeft: '14px',
+      paddingRight: '8px',
       minWidth: 'auto',
       backgroundColor: 'transparent',
     },
@@ -675,6 +696,9 @@ export const ListPagination = styled(TablePagination)(({ theme }) => {
 export const ListTableContainer = styled(TableContainer)(({ theme }) => {
   const c = appleColors(isDarkTheme(theme));
   return {
+    display: 'flex',
+    flexDirection: 'column',
+    flex: '1 0 auto',
     backgroundColor: c.surface,
     border: 'none',
     borderRadius: RADIUS_LG,
@@ -1057,9 +1081,33 @@ export const ViewModeButton = styled('button', {
   };
 });
 
+export const EmptyStateBox = styled('div')(({ theme }) => {
+  const c = appleColors(isDarkTheme(theme));
+  return {
+    flex: '1 0 auto',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    textAlign: 'center',
+    padding: '48px 24px',
+    minHeight: '280px',
+    gap: '12px',
+    color: c.textSecondary,
+    fontFamily: APPLE_FONT_STACK,
+    fontSize: '0.92rem',
+    fontWeight: 500,
+    lineHeight: 1.6,
+  };
+});
+
 /** Instant stage wrapper without translateY slide on frequent tab/view toggles (Emil Design Engineering). */
 export const ViewTransitionStage = styled('div')({
   minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  flex: '1 0 auto',
+  minHeight: 0,
 });
 
 export const SortTriggerButton = styled(Button)(({ theme }) => {

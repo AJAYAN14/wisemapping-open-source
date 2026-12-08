@@ -463,6 +463,8 @@ export const DesktopDrawer = styled(Drawer, { shouldForwardProp: notExpanded })<
 export const PageContent = styled('main')(({ theme }) => ({
   flexGrow: 1,
   minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
   containerType: 'inline-size',
   containerName: 'maps-main',
   boxSizing: 'border-box',
@@ -476,6 +478,7 @@ export const PageContent = styled('main')(({ theme }) => ({
     paddingBottom: '28px',
   },
   [theme.breakpoints.down('sm')]: {
+    minHeight: '100dvh',
     paddingTop: 'env(safe-area-inset-top, 0px)',
     paddingBottom: 'max(2.5rem, env(safe-area-inset-bottom, 0px))',
     paddingInlineStart: 'env(safe-area-inset-left, 0px)',
