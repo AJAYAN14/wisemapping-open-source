@@ -1,0 +1,86 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// WiseMapping Personal Private Edition (single-owner app).
+// All CRUD operations on core collections (`mindmaps`, `mindmap_history`,
+// `labels`, `folders`, `counters`) and writes to `map_sync` execute
+// exclusively server-side via `firebase-admin` (which bypasses rules).
+//
+// Client browsers ONLY subscribe via `onSnapshot` (`get`) to:
+//
+// Collection: map_sync
+// Document ID: {mapId} (stringified integer mindmap ID)
+// Fields (written server-side only; never mindmap XML):
+//   - mapId: number (required) - mindmap ID
+//   - ownerId: string (required) - owner UID
+//   - ownerEmail: string (optional in payload, lowercased) - owner email for rule check
+//   - version: number (required) - latest document version number
+//   - updatedAt: string (required) - ISO 8601 update timestamp
+//   - clientId: string | null (optional) - originating client ID
+//
+// Core server-only collections (denied to all clients):
+//   - mindmaps
+//   - mindmap_history
+//   - labels
+//   - folders
+//   - counters
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner() {
+      return isAuthenticated() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'a.jian0629@gmail.com';
+    }
+
+    function ownsSyncDoc() {
+      return isVerifiedOwner() &&
+        (
+          resource == null ||
+          (
+            'ownerEmail' in resource.data &&
+            resource.data.ownerEmail is string &&
+            resource.data.ownerEmail == request.auth.token.email.lower()
+          )
+        );
+    }
+
+    // ===============================================================
+    // Realtime Sync Metadata (Client read-only `get` for single owner)
+    // ===============================================================
+
+    match /map_sync/{mapId} {
+      // Allow single-document `get` (used by `onSnapshot`) only for the verified owner.
+      // Allowing `resource == null` avoids noisy permission-denied errors when attaching
+      // listeners to brand-new maps before their first server-side save creates the doc.
+      allow get: if ownsSyncDoc();
+
+      // Explicitly deny collection listing and all client-side writes.
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // ===============================================================
+    // Default Deny (All Other Collections & Subcollections)
+    // ===============================================================
+    // Covers mindmaps, mindmap_history, labels, folders, counters, and any other path.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

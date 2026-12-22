@@ -18,9 +18,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js';
 import type { EditorConfiguration, PersistenceManager } from '@wisemapping/editor';
-import AppConfig from '../classes/app-config';
+import AppConfig, { type FirebasePublicConfig } from '../classes/app-config';
 import JwtTokenConfig from '../classes/jwt-token-config';
 import queryClient from '../queryClient';
+import { getOrInitFirebaseClientApp } from '../utils/firebase-client';
 
 export type SyncStatus = 'synced' | 'syncing' | 'offline' | 'conflict';
 
@@ -32,11 +33,20 @@ type SyncEndpointResponse = {
   mapId: number;
   version: number;
   lastModificationTime: string;
-  realtime: {
-    url: string;
-    anonKey: string;
-    channel: string;
-  } | null;
+  realtime:
+    | {
+        provider?: 'supabase';
+        url: string;
+        anonKey: string;
+        channel: string;
+      }
+    | {
+        provider: 'firebase';
+        firebaseConfig: FirebasePublicConfig;
+        collection: string;
+        docId: string;
+      }
+    | null;
 };
 
 type MapUpdatedBroadcast = {
@@ -514,6 +524,7 @@ export function useMapRealtimeSync({
     let cancelled = false;
     let channel: RealtimeChannel | undefined;
     let supabaseClient: ReturnType<typeof createClient> | undefined;
+    let firestoreUnsub: (() => void) | undefined;
     let pollTimer: number | undefined;
 
     const startFallbackPolling = () => {
@@ -547,6 +558,47 @@ export function useMapRealtimeSync({
 
         if (!syncState.realtime) {
           startFallbackPolling();
+          return;
+        }
+
+        if (syncState.realtime.provider === 'firebase') {
+          const fbRealtime = syncState.realtime;
+          const { getFirestore, doc, onSnapshot } = await import('firebase/firestore');
+          if (cancelled) {
+            return;
+          }
+          const app = getOrInitFirebaseClientApp(fbRealtime.firebaseConfig);
+          const db = getFirestore(app);
+          const syncDocRef = doc(db, fbRealtime.collection, fbRealtime.docId);
+          firestoreUnsub = onSnapshot(
+            syncDocRef,
+            (snapshot) => {
+              if (cancelled) {
+                return;
+              }
+              stopFallbackPolling();
+              if (!conflictRef.current) {
+                setSyncStatus(
+                  typeof navigator !== 'undefined' && navigator.onLine === false
+                    ? 'offline'
+                    : 'synced',
+                );
+              }
+              const payload = (snapshot.data() ?? {}) as MapUpdatedBroadcast;
+              if (payload.clientId && payload.clientId === clientId) {
+                return;
+              }
+              const nextVersion =
+                typeof payload.version === 'number' ? payload.version : undefined;
+              if (nextVersion !== undefined && nextVersion > localVersionRef.current) {
+                void handleRemoteVersion(nextVersion);
+              }
+            },
+            (err) => {
+              console.warn('[realtime-sync] Firestore listener fallback to polling:', err);
+              startFallbackPolling();
+            },
+          );
           return;
         }
 
@@ -636,6 +688,10 @@ export function useMapRealtimeSync({
       window.removeEventListener('focus', handleVisibilityOrFocus);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      if (firestoreUnsub) {
+        firestoreUnsub();
+        firestoreUnsub = undefined;
+      }
       if (channel && supabaseClient) {
         void supabaseClient.removeChannel(channel);
       } else if (channel) {

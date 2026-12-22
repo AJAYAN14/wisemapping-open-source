@@ -1,5 +1,5 @@
 import { SignJWT, jwtVerify } from 'jose';
-import { DEFAULT_ALLOWED_EMAIL, getAllowedEmail, getJwtSecretBytes } from './env.js';
+import { DEFAULT_ALLOWED_EMAIL, getAllowedEmail, getJwtSecretBytes, isFirebaseBackend } from './env.js';
 
 export { DEFAULT_ALLOWED_EMAIL, getAllowedEmail };
 
@@ -7,6 +7,14 @@ export const JWT_EXPIRATION_MIN = 10080; // 7 days
 export const JWT_EXPIRATION_SECONDS = JWT_EXPIRATION_MIN * 60; // 604800
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FIREBASE_UID_REGEX = /^[a-zA-Z0-9:_-]{1,128}$/;
+
+function isValidUserUid(uid: string): boolean {
+  if (UUID_REGEX.test(uid)) {
+    return true;
+  }
+  return isFirebaseBackend() && FIREBASE_UID_REGEX.test(uid);
+}
 
 export interface SessionJwtUser {
   uid: string;
@@ -119,8 +127,8 @@ export function splitDisplayName(fullName: string, email: string): { firstname: 
 }
 
 export async function signSessionJwt(user: SessionJwtUser): Promise<string> {
-  if (!UUID_REGEX.test(user.uid)) {
-    throw new Error('Cannot sign session JWT without a valid Supabase user UUID (uid).');
+  if (!isValidUserUid(user.uid)) {
+    throw new Error('Cannot sign session JWT without a valid user UID.');
   }
   const email = normalizeEmail(user.email);
   if (!isAllowedEmail(email)) {
@@ -166,7 +174,7 @@ export async function verifySessionJwt(token: string): Promise<SessionJwtUser> {
         ? payload['avatar'].trim()
         : undefined;
 
-    if (!sub || !isAllowedEmail(sub) || !UUID_REGEX.test(uid)) {
+    if (!sub || !isAllowedEmail(sub) || !isValidUserUid(uid)) {
       throw new UnauthorizedError();
     }
 

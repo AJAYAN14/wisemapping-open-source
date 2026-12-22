@@ -11,6 +11,11 @@ import {
 import type { VerifiableOAuthUser } from './lib/auth.js';
 import { getSupabaseClientConfig } from './lib/env.js';
 import {
+  decodedTokenToVerifiableUser,
+  verifyFirebaseIdTokenDefault,
+  type VerifyFirebaseIdTokenFn,
+} from './lib/firebase-auth.js';
+import {
   buildCorsHeaders,
   isHttpsRequest,
   jsonResponse,
@@ -40,6 +45,7 @@ export interface OAuthClientLike {
 
 export interface OAuthHandlerDeps {
   createSupabaseClient?: (req: Request, resHeaders: Headers) => OAuthClientLike;
+  verifyFirebaseIdToken?: VerifyFirebaseIdTokenFn;
 }
 
 const OAUTH_STATE_COOKIE = 'wm_oauth_state';
@@ -266,10 +272,15 @@ function isLegacyGoogleCallbackRoute(path: string): boolean {
   return path === '/api/restful/oauth2/googlecallback' || path === '/googlecallback';
 }
 
+function isFirebaseExchangeRoute(path: string): boolean {
+  return path === '/api/restful/oauth2/firebase' || path === '/firebase';
+}
+
 export function createOAuthHandler(
   deps: OAuthHandlerDeps = {},
 ): (req: Request, context?: unknown) => Promise<Response> {
   const makeSupabase = deps.createSupabaseClient ?? defaultCreateSupabaseClient;
+  const verifyFirebaseIdToken = deps.verifyFirebaseIdToken ?? verifyFirebaseIdTokenDefault;
 
   return async (req: Request): Promise<Response> => {
     const method = req.method.toUpperCase();
@@ -453,6 +464,80 @@ export function createOAuthHandler(
         return restErrorResponse(req, 500, ['OAuth authentication failed unexpectedly.'], {
           globalSeverity: 'SEVERE',
           errorCode: 'OAUTH_SERVER_ERROR',
+          extraHeaders: resHeaders,
+        });
+      }
+    }
+
+    if (method === 'POST' && isFirebaseExchangeRoute(path)) {
+      const resHeaders = new Headers();
+      applyNoCacheHeaders(resHeaders);
+
+      let idToken = '';
+      try {
+        const body = await readOptionalJsonBody<{ idToken?: string }>(req);
+        if (typeof body?.idToken === 'string') {
+          idToken = body.idToken.trim();
+        }
+      } catch {
+        return restErrorResponse(req, 400, ['Invalid JSON body.'], {
+          globalSeverity: 'WARNING',
+          errorCode: 'MISSING_FIREBASE_TOKEN',
+          extraHeaders: resHeaders,
+        });
+      }
+
+      if (!idToken) {
+        return restErrorResponse(req, 400, ['Missing Firebase ID token.'], {
+          globalSeverity: 'WARNING',
+          errorCode: 'MISSING_FIREBASE_TOKEN',
+          extraHeaders: resHeaders,
+        });
+      }
+
+      try {
+        const decoded = await verifyFirebaseIdToken(idToken);
+        const user = decodedTokenToVerifiableUser(decoded);
+        const userEmail = user.email;
+
+        if (!isEmailVerified(user) || !isAllowedEmail(userEmail)) {
+          return restErrorResponse(
+            req,
+            403,
+            ['Email is not authorized to access this application.'],
+            {
+              globalSeverity: 'SEVERE',
+              errorCode: 'EMAIL_NOT_ALLOWED',
+              extraHeaders: resHeaders,
+            },
+          );
+        }
+
+        const normalizedEmail = normalizeEmail(userEmail!);
+        const displayName = extractUserDisplayName(user, normalizedEmail);
+        const avatarUrl = extractUserAvatarUrl(user);
+        const jwtToken = await signSessionJwt({
+          uid: user.id,
+          email: normalizedEmail,
+          name: displayName,
+          avatarUrl,
+        });
+
+        return jsonResponse(
+          req,
+          200,
+          {
+            email: normalizedEmail,
+            oauthSync: true,
+            provider: 'firebase',
+            jwtToken,
+          },
+          resHeaders,
+        );
+      } catch {
+        return restErrorResponse(req, 401, ['Firebase authentication failed.'], {
+          globalSeverity: 'SEVERE',
+          errorCode: 'OAUTH_FAILED',
           extraHeaders: resHeaders,
         });
       }

@@ -22,11 +22,13 @@ import { useLocation } from 'react-router';
 import AccountAccessLayout from '../layout/AccountAccessLayout';
 import GoogleButton from '../common/google-button';
 import AppConfig from '../../classes/app-config';
+import JwtTokenConfig from '../../classes/jwt-token-config';
 import { ClientContext } from '../../classes/provider/client-context';
 import { appLogger as log } from '../../utils/logger';
 import AuthProgress from '../layout/auth-progress';
 import { leaveTo, safeRedirectPath } from '../../utils/redirect';
 import { startOAuthFlow, takeOAuthFlow } from '../../utils/oauth-flow';
+import { signInWithFirebaseGooglePopup } from '../../utils/firebase-client';
 import {
   AppleLoginCard,
   BrandBadge,
@@ -40,6 +42,7 @@ import {
 const LoginPage = (): React.ReactElement => {
   const intl = useIntl();
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
+  const [firebaseAuthError, setFirebaseAuthError] = useState<string | null>(null);
 
   const client = use(ClientContext);
   const location = useLocation();
@@ -54,12 +57,45 @@ const LoginPage = (): React.ReactElement => {
     }
   }, [oauthError]);
 
-  const handleGoogleLogin = (): void => {
+  const handleGoogleLogin = async (): Promise<void> => {
+    setFirebaseAuthError(null);
     const authUrl = AppConfig.getGoogleOauth2Url();
     if (AppConfig.isMockEnv()) {
       client.login({ email: 'a.jian0629@gmail.com', password: '' });
       leaveTo(safeRedirectPath(redirectUrl ?? '/'));
       return;
+    }
+
+    const target = redirectUrl ? safeRedirectPath(redirectUrl) : undefined;
+    const remoteAuth = await AppConfig.fetchRemoteAuthConfig();
+    if (remoteAuth.authProvider === 'firebase' && remoteAuth.firebaseConfig) {
+      try {
+        const idToken = await signInWithFirebaseGooglePopup(remoteAuth.firebaseConfig);
+        const exchangeRes = await fetch(
+          `${AppConfig.getApiBaseUrl()}/api/restful/oauth2/firebase`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ idToken }),
+          },
+        );
+        if (!exchangeRes.ok) {
+          setFirebaseAuthError('Google 登录验证失败，请确认使用的是授权邮箱。');
+          return;
+        }
+        const data = (await exchangeRes.json()) as { jwtToken?: string };
+        if (!data.jwtToken) {
+          setFirebaseAuthError('登录响应缺少会话凭证，请重试。');
+          return;
+        }
+        JwtTokenConfig.storeToken(data.jwtToken);
+        leaveTo(target ?? '/');
+        return;
+      } catch (err) {
+        log.error('Firebase Google sign-in failed:', err);
+        setFirebaseAuthError('Google 登录被取消或失败，请重试。');
+        return;
+      }
     }
 
     if (!authUrl) {
@@ -68,7 +104,6 @@ const LoginPage = (): React.ReactElement => {
     }
 
     let finalAuthUrl = authUrl;
-    const target = redirectUrl ? safeRedirectPath(redirectUrl) : undefined;
     if (target) {
       const url = new URL(authUrl);
       url.searchParams.set('state', target);
@@ -133,9 +168,10 @@ const LoginPage = (): React.ReactElement => {
           </SubtitleText>
         </header>
 
-        {oauthError && (
+        {(oauthError || firebaseAuthError) && (
           <AppleAlert severity="error">
-            {oauthError === 'oauth_failed' && (
+            {firebaseAuthError && <span>{firebaseAuthError}</span>}
+            {!firebaseAuthError && oauthError === 'oauth_failed' && (
               <FormattedMessage
                 id="login.oauth-error"
                 defaultMessage="OAuth authentication failed. Please try again or use a different sign-in method."

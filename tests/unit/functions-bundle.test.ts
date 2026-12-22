@@ -18,7 +18,7 @@ describe('functions esbuild ESM bundle & Node 20 import check', () => {
       platform: 'node',
       target: 'node20',
       format: 'esm',
-      external: ['pg', 'pg-native'],
+      external: ['pg', 'pg-native', 'firebase-admin'],
       outdir,
     });
 

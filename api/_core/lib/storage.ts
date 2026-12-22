@@ -1,5 +1,6 @@
 import { StorageClient } from '@supabase/storage-js';
-import { getSupabaseServiceRoleConfig } from './env.js';
+import { getSupabaseServiceRoleConfig, isFirebaseBackend } from './env.js';
+import { getFirebaseAdminStorage } from './firebase.js';
 
 export const MAP_ASSETS_BUCKET = 'map-assets';
 const MAX_ASSET_BYTES = 50 * 1024 * 1024;
@@ -355,7 +356,157 @@ export class SupabaseAssetStorageService implements AssetStorageService {
   }
 }
 
+export class FirebaseAssetStorageService implements AssetStorageService {
+  private readonly bucketName: string;
+
+  constructor(bucketName: string) {
+    this.bucketName = bucketName;
+  }
+
+  private get bucket() {
+    return getFirebaseAdminStorage().bucket(this.bucketName);
+  }
+
+  private async listOwnerObjects(ownerUid: string): Promise<StoredFileEntry[]> {
+    const [files] = await this.bucket.getFiles({ prefix: `${ownerUid}/` });
+    return files.map((file) => {
+      const rawSize = file.metadata?.size;
+      const size =
+        typeof rawSize === 'number'
+          ? rawSize
+          : typeof rawSize === 'string'
+            ? Number.parseInt(rawSize, 10) || 0
+            : 0;
+      return {
+        objectPath: file.name,
+        size,
+      };
+    });
+  }
+
+  private publicUrlFor(objectPath: string): string {
+    return `https://storage.googleapis.com/${this.bucketName}/${objectPath}`;
+  }
+
+  async issueSignedUploadUrls(
+    ownerUid: string,
+    items: UploadUrlRequestItem[],
+  ): Promise<IssuedUploadUrlItem[]> {
+    const validated = validateUploadRequestItems(items);
+    const existingEntries = await this.listOwnerObjects(ownerUid);
+    const existingPaths = new Set(existingEntries.map((entry) => entry.objectPath));
+
+    const results: IssuedUploadUrlItem[] = new Array(validated.length);
+    const expiresAt = Date.now() + 15 * 60 * 1000;
+
+    for (let i = 0; i < validated.length; i += 1) {
+      const item = validated[i]!;
+      const objectPath = `${ownerUid}/${item.sha256}.${item.ext}`;
+      const publicUrl = this.publicUrlFor(objectPath);
+      if (existingPaths.has(objectPath)) {
+        results[i] = {
+          sha256: item.sha256,
+          objectPath,
+          publicUrl,
+          exists: true,
+        };
+      } else {
+        const file = this.bucket.file(objectPath);
+        const [signedUrl] = await file.getSignedUrl({
+          version: 'v4',
+          action: 'write',
+          expires: expiresAt,
+          contentType: item.mimeType,
+        });
+        results[i] = {
+          sha256: item.sha256,
+          objectPath,
+          publicUrl,
+          exists: false,
+          signedUrl,
+        };
+      }
+    }
+
+    return results;
+  }
+
+  async getStorageUsage(
+    ownerUid: string,
+    referencedPaths?: ReadonlySet<string>,
+  ): Promise<StorageUsageSummary> {
+    const entries = await this.listOwnerObjects(ownerUid);
+    let totalBytes = 0;
+    let orphanCount = 0;
+    let orphanBytes = 0;
+    for (const entry of entries) {
+      totalBytes += entry.size;
+      if (referencedPaths && !referencedPaths.has(entry.objectPath)) {
+        orphanCount += 1;
+        orphanBytes += entry.size;
+      }
+    }
+    return {
+      bucket: this.bucketName,
+      objectCount: entries.length,
+      totalBytes,
+      configured: true,
+      ...(referencedPaths ? { orphanCount, orphanBytes } : {}),
+    };
+  }
+
+  async cleanupOrphanedAssets(
+    ownerUid: string,
+    referencedPaths: ReadonlySet<string>,
+  ): Promise<CleanupOrphansResult> {
+    const entries = await this.listOwnerObjects(ownerUid);
+    const orphans = entries.filter((entry) => !referencedPaths.has(entry.objectPath));
+    if (orphans.length === 0) {
+      return {
+        scannedCount: entries.length,
+        deletedCount: 0,
+        freedBytes: 0,
+      };
+    }
+
+    let deletedCount = 0;
+    let freedBytes = 0;
+    for (const orphan of orphans) {
+      await this.bucket.file(orphan.objectPath).delete({ ignoreNotFound: true });
+      deletedCount += 1;
+      freedBytes += orphan.size;
+    }
+
+    return {
+      scannedCount: entries.length,
+      deletedCount,
+      freedBytes,
+    };
+  }
+}
+
 export function createDefaultAssetStorageService(): AssetStorageService {
+  if (isFirebaseBackend()) {
+    const fbBucket = process.env.FIREBASE_STORAGE_BUCKET?.trim();
+    const fbStorageEnabled = process.env.FIREBASE_STORAGE_ENABLED?.trim().toLowerCase() === 'true';
+    if (fbBucket && fbStorageEnabled) {
+      return new FirebaseAssetStorageService(fbBucket);
+    }
+    // Safe fallback: if Supabase Storage credentials remain configured (e.g. Firebase Spark plan),
+    // keep reading/uploading existing Supabase map-assets seamlessly instead of breaking images.
+    if (process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+      const config = getSupabaseServiceRoleConfig();
+      const storage = new StorageClient(`${config.supabaseUrl.replace(/\/+$/, '')}/storage/v1`, {
+        apikey: config.serviceRoleKey,
+        Authorization: `Bearer ${config.serviceRoleKey}`,
+      });
+      return new SupabaseAssetStorageService(storage, MAP_ASSETS_BUCKET);
+    }
+    throw new StorageConfigurationError(
+      'Firebase Storage is not enabled (set FIREBASE_STORAGE_ENABLED=true with a Blaze bucket, or keep SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY for legacy assets).',
+    );
+  }
+
   let config: { supabaseUrl: string; serviceRoleKey: string };
   try {
     config = getSupabaseServiceRoleConfig();

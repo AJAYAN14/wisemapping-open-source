@@ -1,16 +1,85 @@
 export const DEFAULT_ALLOWED_EMAIL = 'a.jian0629@gmail.com';
 
+export type DataBackend = 'supabase' | 'firebase';
+
 interface EnvRecord {
+  DATA_BACKEND?: string;
   DATABASE_URL?: string;
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
+  FIREBASE_PROJECT_ID?: string;
+  FIREBASE_API_KEY?: string;
+  FIREBASE_AUTH_DOMAIN?: string;
+  FIREBASE_STORAGE_BUCKET?: string;
+  FIREBASE_MESSAGING_SENDER_ID?: string;
+  FIREBASE_APP_ID?: string;
+  FIREBASE_CLIENT_EMAIL?: string;
+  FIREBASE_PRIVATE_KEY?: string;
+  FIREBASE_SERVICE_ACCOUNT_JSON?: string;
   JWT_SECRET?: string;
   ALLOWED_EMAIL?: string;
   DATABASE_SSL_REJECT_UNAUTHORIZED?: string;
   URL?: string;
   DEPLOY_PRIME_URL?: string;
   APP_ORIGIN?: string;
+}
+
+export interface FirebasePublicConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
+  appId: string;
+}
+
+export function getDataBackend(env: Pick<EnvRecord, 'DATA_BACKEND' | 'FIREBASE_PROJECT_ID'> = process.env): DataBackend {
+  const explicit = env.DATA_BACKEND?.trim().toLowerCase();
+  if (explicit === 'firebase') {
+    return 'firebase';
+  }
+  if (explicit === 'supabase') {
+    return 'supabase';
+  }
+  if (env.FIREBASE_PROJECT_ID?.trim()) {
+    return 'firebase';
+  }
+  return 'supabase';
+}
+
+export function isFirebaseBackend(env: Pick<EnvRecord, 'DATA_BACKEND' | 'FIREBASE_PROJECT_ID'> = process.env): boolean {
+  return getDataBackend(env) === 'firebase';
+}
+
+export function getFirebasePublicConfig(
+  env: Pick<
+    EnvRecord,
+    | 'FIREBASE_API_KEY'
+    | 'FIREBASE_AUTH_DOMAIN'
+    | 'FIREBASE_PROJECT_ID'
+    | 'FIREBASE_STORAGE_BUCKET'
+    | 'FIREBASE_MESSAGING_SENDER_ID'
+    | 'FIREBASE_APP_ID'
+  > = process.env,
+): FirebasePublicConfig | null {
+  const apiKey = env.FIREBASE_API_KEY?.trim();
+  const authDomain = env.FIREBASE_AUTH_DOMAIN?.trim();
+  const projectId = env.FIREBASE_PROJECT_ID?.trim();
+  const appId = env.FIREBASE_APP_ID?.trim();
+  if (!apiKey || !authDomain || !projectId || !appId) {
+    return null;
+  }
+  const storageBucket = env.FIREBASE_STORAGE_BUCKET?.trim();
+  const messagingSenderId = env.FIREBASE_MESSAGING_SENDER_ID?.trim();
+  return {
+    apiKey,
+    authDomain,
+    projectId,
+    appId,
+    ...(storageBucket ? { storageBucket } : {}),
+    ...(messagingSenderId ? { messagingSenderId } : {}),
+  };
 }
 
 export class NemoProtectionError extends Error {

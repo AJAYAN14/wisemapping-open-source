@@ -26,6 +26,8 @@ import {
   RepoValidationError,
   VersionConflictError,
 } from './lib/repo.js';
+import { FirestoreMindmapRepository } from './lib/firestore-repo.js';
+import { getFirebasePublicConfig, isFirebaseBackend } from './lib/env.js';
 import { getDbPool } from './lib/db.js';
 import type { MindmapRecord, MindmapRepository, RepoUser } from './lib/repo.js';
 import { extractMapPreview } from './lib/preview.js';
@@ -178,7 +180,8 @@ function extractClientId(req: Request): string | undefined {
 export function createApiHandler(
   deps: ApiHandlerDeps = {},
 ): (req: Request, context?: unknown) => Promise<Response> {
-  const repo: MindmapRepository = deps.repo ?? new PgMindmapRepository();
+  const repo: MindmapRepository =
+    deps.repo ?? (isFirebaseBackend() ? new FirestoreMindmapRepository() : new PgMindmapRepository());
   const authenticate = deps.authenticate ?? requireAuth;
   const oauthHandler = deps.oauthHandler ?? createOAuthHandler(deps.oauthDeps);
   const resolveAssetStorage = (): AssetStorageService =>
@@ -208,7 +211,11 @@ export function createApiHandler(
 
     // Defense-in-depth: if /api/restful/oauth2/* reaches api handler directly, delegate to oauthHandler
     if (path.startsWith('/oauth2/')) {
-      if (path === '/oauth2/callback' || path === '/oauth2/googlecallback') {
+      if (
+        path === '/oauth2/callback' ||
+        path === '/oauth2/googlecallback' ||
+        path === '/oauth2/firebase'
+      ) {
         return oauthHandler(req, context);
       }
       return restErrorResponse(req, 400, ['Unsupported OAuth2 endpoint.'], {
@@ -229,12 +236,14 @@ export function createApiHandler(
           });
         }
         const origin = resolveOrigin(req);
+        const firebaseConfig = isFirebaseBackend() ? getFirebasePublicConfig() : null;
         return jsonResponse(req, 200, {
           apiBaseUrl: origin,
           uiBaseUrl: origin,
           clientType: 'rest',
           googleOauth2Enabled: true,
           googleOauth2Url: `${origin}/oauth2/authorization/google`,
+          ...(firebaseConfig ? { authProvider: 'firebase', firebaseConfig } : { authProvider: isFirebaseBackend() ? 'firebase' : 'supabase' }),
           facebookOauth2Enabled: false,
           facebookOauth2Url: '',
           oidcOauth2Enabled: false,
@@ -282,7 +291,7 @@ export function createApiHandler(
         if (method === 'GET') {
           const { firstname, lastname } = splitDisplayName(auth.name, auth.email);
           let avatarUrl = auth.avatarUrl;
-          if (!avatarUrl) {
+          if (!avatarUrl && !isFirebaseBackend()) {
             try {
               const pool = getDbPool();
               const userRes = await pool.query<{ avatar: string }>(
@@ -743,6 +752,7 @@ export function createApiHandler(
           mapId,
           version: result.version,
           updatedAt: new Date().toISOString(),
+          ownerEmail: user.email,
           ...(extractClientId(req) ? { clientId: extractClientId(req) } : {}),
         });
         return emptyResponse(req, 204, {
@@ -877,6 +887,7 @@ export function createApiHandler(
           mapId,
           version: result.version,
           updatedAt: result.lastModificationTime ?? new Date().toISOString(),
+          ownerEmail: user.email,
           ...(clientId ? { clientId } : {}),
         });
 
@@ -925,6 +936,7 @@ export function createApiHandler(
             mapId,
             version: result.version,
             updatedAt: result.lastModificationTime ?? new Date().toISOString(),
+            ownerEmail: user.email,
             ...(clientId ? { clientId } : {}),
           });
           return emptyResponse(req, 200, {
@@ -1224,6 +1236,7 @@ export function createApiHandler(
               mapId,
               version: result.version,
               updatedAt: result.lastModificationTime ?? new Date().toISOString(),
+              ownerEmail: user.email,
               ...(clientId ? { clientId } : {}),
             });
           }

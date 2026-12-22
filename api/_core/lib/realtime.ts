@@ -1,18 +1,34 @@
 import { createHmac } from 'node:crypto';
-import { getJwtSecretBytes } from './env.js';
-import { assertNotNemoTarget } from './env.js';
+import {
+  assertNotNemoTarget,
+  getFirebasePublicConfig,
+  getJwtSecretBytes,
+  isFirebaseBackend,
+  type FirebasePublicConfig,
+} from './env.js';
+import { getFirebaseFirestore } from './firebase.js';
+import { FIRESTORE_COLLECTIONS } from './firestore-repo.js';
 
-export interface RealtimeClientConfig {
-  url: string;
-  anonKey: string;
-  channel: string;
-}
+export type RealtimeClientConfig =
+  | {
+      provider?: 'supabase';
+      url: string;
+      anonKey: string;
+      channel: string;
+    }
+  | {
+      provider: 'firebase';
+      firebaseConfig: FirebasePublicConfig;
+      collection: string;
+      docId: string;
+    };
 
 export interface MapUpdateBroadcastPayload {
   mapId: number;
   version: number;
   updatedAt: string;
   clientId?: string;
+  ownerEmail?: string;
 }
 
 /**
@@ -28,19 +44,40 @@ export function deriveMapSyncChannel(uid: string, mapId: number): string {
 }
 
 /**
- * Returns public client-safe Supabase Realtime connection parameters (`url`, `anonKey`, `channel`),
- * or `null` when Supabase Realtime env vars are not configured.
- * Never exposes `SUPABASE_SERVICE_ROLE_KEY`.
+ * Returns public client-safe Realtime connection parameters for the active backend
+ * (Firebase Firestore `map_sync` doc config or Supabase Realtime channel config),
+ * or `null` when realtime env vars are not configured.
+ * Never exposes service account keys or `SUPABASE_SERVICE_ROLE_KEY`.
  */
 export function getRealtimeClientConfig(
   uid: string,
   mapId: number,
   env: {
+    DATA_BACKEND?: string;
     DATABASE_URL?: string;
     SUPABASE_URL?: string;
     SUPABASE_ANON_KEY?: string;
+    FIREBASE_API_KEY?: string;
+    FIREBASE_AUTH_DOMAIN?: string;
+    FIREBASE_PROJECT_ID?: string;
+    FIREBASE_STORAGE_BUCKET?: string;
+    FIREBASE_MESSAGING_SENDER_ID?: string;
+    FIREBASE_APP_ID?: string;
   } = process.env,
 ): RealtimeClientConfig | null {
+  if (isFirebaseBackend(env)) {
+    const firebaseConfig = getFirebasePublicConfig(env);
+    if (!firebaseConfig) {
+      return null;
+    }
+    return {
+      provider: 'firebase',
+      firebaseConfig,
+      collection: FIRESTORE_COLLECTIONS.mapSync,
+      docId: String(mapId),
+    };
+  }
+
   assertNotNemoTarget(env);
   const url = env.SUPABASE_URL?.trim();
   const anonKey = env.SUPABASE_ANON_KEY?.trim();
@@ -55,8 +92,9 @@ export function getRealtimeClientConfig(
 }
 
 /**
- * Best-effort HTTP broadcast to Supabase Realtime (`/realtime/v1/api/broadcast`).
- * Only emits lightweight version metadata (never mindmap XML).
+ * Best-effort map update notification for cross-device sync:
+ * - On Firebase: writes lightweight metadata doc `map_sync/{mapId}` (never mindmap XML).
+ * - On Supabase: HTTP broadcast to `/realtime/v1/api/broadcast`.
  * Must never throw or fail a document save.
  */
 export async function broadcastMapUpdate(
@@ -64,11 +102,37 @@ export async function broadcastMapUpdate(
   payload: MapUpdateBroadcastPayload,
   fetchImpl: typeof fetch = fetch,
   env: {
+    DATA_BACKEND?: string;
     DATABASE_URL?: string;
     SUPABASE_URL?: string;
     SUPABASE_SERVICE_ROLE_KEY?: string;
+    FIREBASE_PROJECT_ID?: string;
   } = process.env,
 ): Promise<boolean> {
+  if (isFirebaseBackend(env)) {
+    try {
+      const db = getFirebaseFirestore();
+      await db
+        .collection(FIRESTORE_COLLECTIONS.mapSync)
+        .doc(String(payload.mapId))
+        .set(
+          {
+            mapId: payload.mapId,
+            ownerId: uid,
+            ...(payload.ownerEmail ? { ownerEmail: payload.ownerEmail.trim().toLowerCase() } : {}),
+            version: payload.version,
+            updatedAt: payload.updatedAt,
+            clientId: payload.clientId ?? null,
+          },
+          { merge: true },
+        );
+      return true;
+    } catch (err) {
+      console.warn(`[realtime] Firestore sync write error for map ${payload.mapId}:`, err);
+      return false;
+    }
+  }
+
   try {
     assertNotNemoTarget(env);
     const supabaseUrl = env.SUPABASE_URL?.trim();
@@ -93,7 +157,12 @@ export async function broadcastMapUpdate(
           {
             topic,
             event: 'map_updated',
-            payload,
+            payload: {
+              mapId: payload.mapId,
+              version: payload.version,
+              updatedAt: payload.updatedAt,
+              ...(payload.clientId ? { clientId: payload.clientId } : {}),
+            },
           },
         ],
       }),

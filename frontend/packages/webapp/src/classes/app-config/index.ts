@@ -26,12 +26,23 @@ type ConfigContainer = {
   config: Config;
 };
 
+export type FirebasePublicConfig = {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
+  appId: string;
+};
+
 type Config = {
   uiBaseUrl: string;
   apiBaseUrl: string;
   clientType: 'mock' | 'rest';
   googleOauth2Url: string;
   googleOauth2Enabled: boolean;
+  authProvider?: 'supabase' | 'firebase';
+  firebaseConfig?: FirebasePublicConfig;
   jwtExpirationMin: number;
 };
 
@@ -213,6 +224,49 @@ class AppConfig {
   static isGoogleOauth2Enabled(): boolean {
     const config = this.fetchOrGetConfig();
     return config.googleOauth2Enabled || false;
+  }
+
+  static getAuthProvider(): 'supabase' | 'firebase' | undefined {
+    return this._config?.authProvider;
+  }
+
+  static getFirebaseConfig(): FirebasePublicConfig | undefined {
+    return this._config?.firebaseConfig;
+  }
+
+  static async fetchRemoteAuthConfig(): Promise<{
+    authProvider?: 'supabase' | 'firebase';
+    firebaseConfig?: FirebasePublicConfig;
+  }> {
+    if (this._config?.firebaseConfig && this._config.authProvider === 'firebase') {
+      return {
+        authProvider: 'firebase',
+        firebaseConfig: this._config.firebaseConfig,
+      };
+    }
+    try {
+      const response = await fetch(`${this.getApiBaseUrl()}/api/restful/app/config`, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        return {};
+      }
+      const remote = (await response.json()) as Partial<Config>;
+      if (this._config && remote.authProvider) {
+        this._config = {
+          ...this._config,
+          authProvider: remote.authProvider,
+          ...(remote.firebaseConfig ? { firebaseConfig: remote.firebaseConfig } : {}),
+        };
+      }
+      return {
+        authProvider: remote.authProvider,
+        firebaseConfig: remote.firebaseConfig,
+      };
+    } catch {
+      return {};
+    }
   }
 
   static getClient(): Client {

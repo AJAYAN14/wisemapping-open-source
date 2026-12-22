@@ -6,6 +6,29 @@
 
 ---
 
+## Firebase Migration (`feat/firebase-migration`)
+
+- **Dual-backend Architecture (`DATA_BACKEND=firebase|supabase`)**:
+  - Kept `PgMindmapRepository`, Supabase OAuth, Supabase Realtime, and Supabase Storage intact as instant rollback fallback (`develop` branch untouched).
+  - Added `FirestoreMindmapRepository` (`api/_core/lib/firestore-repo.ts`) implementing every method of `MindmapRepository` using Firestore transactions, atomic `counters/{collection}` integer ID allocation, cycle-checked hierarchical folders, embedded `labelIds` on `mindmaps/{id}`, optimistic locking (`version`), and owner scoping by normalized `ownerEmail` (so migrated Supabase records work immediately when logging in with Firebase Auth Google UID).
+  - Added `api/_core/lib/firebase.ts` (Admin SDK singleton supporting `FIREBASE_SERVICE_ACCOUNT_JSON`, individual cert env vars, or ADC) and `api/_core/lib/firebase-auth.ts` (`verifyIdToken`).
+  - Added `POST /api/restful/oauth2/firebase` in `api/_core/oauth.ts` and Firebase Google Sign-In popup exchange in `frontend/packages/webapp/src/components/login-page/index.tsx` + `src/utils/firebase-client.ts`.
+  - Updated `api/_core/lib/auth.ts` to accept Firebase UIDs when `isFirebaseBackend()` is true while preserving strict UUID validation on Supabase.
+  - Updated `api/_core/lib/realtime.ts` and `frontend/packages/webapp/src/hooks/useMapRealtimeSync.ts` to support lightweight `map_sync/{mapId}` Firestore `onSnapshot` listeners (no XML payload), with automatic HTTP polling fallback.
+  - Added `FirebaseAssetStorageService` (`api/_core/lib/storage.ts`) behind `FIREBASE_STORAGE_ENABLED=true`, falling back to legacy Supabase Storage credentials when Firebase Storage is not enabled (e.g. Spark free plan) so all 27 maps with external images continue rendering without broken links.
+  - Authored strict default-deny `firestore.rules` (via `firestore-rules-author`), `firestore.indexes.json`, and `firebase.json`.
+- **Safe Read-Only Migration Script (`scripts/migrate-supabase-to-firebase.ts`)**:
+  - Strictly uses `BEGIN READ ONLY` against Supabase PostgreSQL (never mutates or deletes Supabase data).
+  - Respects `assertNotNemoTarget` and writes a local gitignored JSON snapshot in `scratch/` before any Firestore write.
+  - Verified dry-run snapshot: **42 mindmaps**, **12 history entries**, **9 folders**, **0 labels**, max XML size **177,700 bytes** (well under Firestore's 1 MiB document limit).
+- **Discovered Edge Cases / Notes**:
+  - `owner_id` differs between Supabase Auth (UUID) and Firebase Auth (28-char UID); keying Firestore docs by verified lowercase `ownerEmail` eliminates UID mismatch risk on first login.
+  - `tests/unit/realtime.test.ts` expects `{ url, anonKey, channel }` without `provider: 'supabase'` on legacy Supabase mode; kept omitted on Supabase branch.
+  - `tests/unit/functions-bundle.test.ts` and root `build:functions` now externalize `firebase-admin`.
+  - Firebase Spark (free) tier may require Blaze billing to enable Cloud Storage; existing Supabase public `map-assets` URLs remain untouched so zero images break.
+
+---
+
 ## Latest Fixes (Touch Long-Press Drag & Move Confirmation)
 
 - **Touch vs. Mouse Input Separation (`platform.ts`, `Topic.ts`, `Designer.ts`, `HTMLTopicSelected.ts`)**:
