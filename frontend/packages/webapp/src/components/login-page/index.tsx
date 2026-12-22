@@ -28,7 +28,10 @@ import { appLogger as log } from '../../utils/logger';
 import AuthProgress from '../layout/auth-progress';
 import { leaveTo, safeRedirectPath } from '../../utils/redirect';
 import { startOAuthFlow, takeOAuthFlow } from '../../utils/oauth-flow';
-import { signInWithFirebaseGooglePopup } from '../../utils/firebase-client';
+import {
+  consumeFirebaseRedirectIdToken,
+  signInWithFirebaseGoogle,
+} from '../../utils/firebase-client';
 import {
   AppleLoginCard,
   BrandBadge,
@@ -57,6 +60,37 @@ const LoginPage = (): React.ReactElement => {
     }
   }, [oauthError]);
 
+  const exchangeFirebaseIdToken = async (idToken: string, target?: string): Promise<boolean> => {
+    const exchangeRes = await fetch(`${AppConfig.getApiBaseUrl()}/api/restful/oauth2/firebase`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ idToken }),
+    });
+    if (!exchangeRes.ok) {
+      let detail = '';
+      try {
+        const errJson = (await exchangeRes.json()) as { globalErrors?: string[] };
+        detail = errJson.globalErrors?.[0] ?? '';
+      } catch {
+        // Ignore parse error
+      }
+      setFirebaseAuthError(
+        detail
+          ? `Google 登录验证失败：${detail}`
+          : `Google 登录验证失败 (${exchangeRes.status})，请确认使用的是授权邮箱。`,
+      );
+      return false;
+    }
+    const data = (await exchangeRes.json()) as { jwtToken?: string };
+    if (!data.jwtToken) {
+      setFirebaseAuthError('登录响应缺少会话凭证，请重试。');
+      return false;
+    }
+    JwtTokenConfig.storeToken(data.jwtToken);
+    leaveTo(target ?? '/');
+    return true;
+  };
+
   const handleGoogleLogin = async (): Promise<void> => {
     setFirebaseAuthError(null);
     const authUrl = AppConfig.getGoogleOauth2Url();
@@ -70,30 +104,18 @@ const LoginPage = (): React.ReactElement => {
     const remoteAuth = await AppConfig.fetchRemoteAuthConfig();
     if (remoteAuth.authProvider === 'firebase' && remoteAuth.firebaseConfig) {
       try {
-        const idToken = await signInWithFirebaseGooglePopup(remoteAuth.firebaseConfig);
-        const exchangeRes = await fetch(
-          `${AppConfig.getApiBaseUrl()}/api/restful/oauth2/firebase`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({ idToken }),
-          },
-        );
-        if (!exchangeRes.ok) {
-          setFirebaseAuthError('Google 登录验证失败，请确认使用的是授权邮箱。');
+        const result = await signInWithFirebaseGoogle(remoteAuth.firebaseConfig);
+        if (result.mode === 'redirecting') {
           return;
         }
-        const data = (await exchangeRes.json()) as { jwtToken?: string };
-        if (!data.jwtToken) {
-          setFirebaseAuthError('登录响应缺少会话凭证，请重试。');
-          return;
-        }
-        JwtTokenConfig.storeToken(data.jwtToken);
-        leaveTo(target ?? '/');
+        await exchangeFirebaseIdToken(result.idToken, target);
         return;
       } catch (err) {
         log.error('Firebase Google sign-in failed:', err);
-        setFirebaseAuthError('Google 登录被取消或失败，请重试。');
+        const code = (err as { code?: string })?.code;
+        setFirebaseAuthError(
+          code ? `Google 登录失败（${code}），请重试。` : 'Google 登录被取消或失败，请重试。',
+        );
         return;
       }
     }
@@ -124,12 +146,37 @@ const LoginPage = (): React.ReactElement => {
       try {
         await client.fetchAccountInfo();
         leaveTo(safeRedirectPath(redirectUrl));
+        return;
       } catch {
-        setIsCheckingAuth(false);
+        // Not logged in via session JWT yet; check if returning from Firebase redirect sign-in
       }
+
+      if (!AppConfig.isMockEnv()) {
+        try {
+          const remoteAuth = await AppConfig.fetchRemoteAuthConfig();
+          if (remoteAuth.authProvider === 'firebase' && remoteAuth.firebaseConfig) {
+            const redirectToken = await consumeFirebaseRedirectIdToken(remoteAuth.firebaseConfig);
+            if (redirectToken) {
+              const target = redirectUrl ? safeRedirectPath(redirectUrl) : undefined;
+              const ok = await exchangeFirebaseIdToken(redirectToken, target);
+              if (ok) {
+                return;
+              }
+            }
+          }
+        } catch (err) {
+          log.error('Firebase redirect sign-in check failed:', err);
+          const code = (err as { code?: string })?.code;
+          if (code) {
+            setFirebaseAuthError(`Google 登录失败（${code}），请重试。`);
+          }
+        }
+      }
+
+      setIsCheckingAuth(false);
     };
 
-    checkAuthentication();
+    void checkAuthentication();
   }, [client, redirectUrl]);
 
   if (isCheckingAuth) {
@@ -177,13 +224,13 @@ const LoginPage = (): React.ReactElement => {
                 defaultMessage="OAuth authentication failed. Please try again or use a different sign-in method."
               />
             )}
-            {oauthError === 'server_error' && (
+            {!firebaseAuthError && oauthError === 'server_error' && (
               <FormattedMessage
                 id="login.server-error"
                 defaultMessage="An unexpected error occurred. Please try again later."
               />
             )}
-            {oauthError !== 'oauth_failed' && oauthError !== 'server_error' && (
+            {!firebaseAuthError && oauthError !== 'oauth_failed' && oauthError !== 'server_error' && (
               <FormattedMessage
                 id="login.generic-error"
                 defaultMessage="An error occurred during authentication. Please try again."

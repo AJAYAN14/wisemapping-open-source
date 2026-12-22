@@ -20,12 +20,58 @@ export function getOrInitFirebaseClientApp(config: FirebasePublicConfig): Fireba
   return app;
 }
 
-export async function signInWithFirebaseGooglePopup(config: FirebasePublicConfig): Promise<string> {
-  const { getAuth, GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
+export type FirebaseGoogleSignInResult =
+  | { mode: 'token'; idToken: string }
+  | { mode: 'redirecting' };
+
+export async function signInWithFirebaseGooglePopup(
+  config: FirebasePublicConfig,
+): Promise<string> {
+  const result = await signInWithFirebaseGoogle(config);
+  if (result.mode === 'redirecting') {
+    throw new Error('正在跳转至 Google 登录页...');
+  }
+  return result.idToken;
+}
+
+export async function signInWithFirebaseGoogle(
+  config: FirebasePublicConfig,
+): Promise<FirebaseGoogleSignInResult> {
+  const { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect } = await import(
+    'firebase/auth'
+  );
   const app = getOrInitFirebaseClientApp(config);
   const auth = getAuth(app);
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  const credential = await signInWithPopup(auth, provider);
+
+  try {
+    const credential = await signInWithPopup(auth, provider);
+    const idToken = await credential.user.getIdToken(true);
+    return { mode: 'token', idToken };
+  } catch (err) {
+    const code = (err as { code?: string })?.code ?? '';
+    if (
+      code === 'auth/popup-blocked' ||
+      code === 'auth/operation-not-supported-in-this-environment'
+    ) {
+      await signInWithRedirect(auth, provider);
+      return { mode: 'redirecting' };
+    }
+    throw err;
+  }
+}
+
+export async function consumeFirebaseRedirectIdToken(
+  config: FirebasePublicConfig,
+): Promise<string | null> {
+  const { getAuth, getRedirectResult } = await import('firebase/auth');
+  const app = getOrInitFirebaseClientApp(config);
+  const auth = getAuth(app);
+  const credential = await getRedirectResult(auth);
+  if (!credential?.user) {
+    return null;
+  }
   return credential.user.getIdToken(true);
 }
+
