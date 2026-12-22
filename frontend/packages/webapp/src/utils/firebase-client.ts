@@ -8,7 +8,12 @@ let cachedAuthMod: typeof import('firebase/auth') | undefined;
 let cachedAuth: Auth | undefined;
 let cachedProvider: GoogleAuthProviderType | undefined;
 
-export function getOrInitFirebaseClientApp(config: FirebasePublicConfig): FirebaseApp {
+export function getOrInitFirebaseClientApp(rawConfig: FirebasePublicConfig): FirebaseApp {
+  // Same-origin auth handler (proxied via vercel.json /__/auth/*) avoids third-party storage
+  // partitioning issues on redirect sign-in.
+  const host = typeof window !== 'undefined' ? window.location.host : '';
+  const config: FirebasePublicConfig =
+    host && !/^(localhost|127\.0\.0\.1)/.test(host) ? { ...rawConfig, authDomain: host } : rawConfig;
   if (cachedApp && cachedProjectId === config.projectId) {
     return cachedApp;
   }
@@ -66,20 +71,8 @@ export function signInWithFirebaseGoogle(
     const mod = cachedAuthMod;
     const auth = cachedAuth;
     const provider = cachedProvider;
-    return mod.signInWithPopup(auth, provider).then(
-      async (credential) => {
-        const idToken = await credential.user.getIdToken(true);
-        return { mode: 'token' as const, idToken };
-      },
-      async (err: unknown) => {
-        const code = (err as { code?: string })?.code ?? '';
-        if (code === 'auth/operation-not-supported-in-this-environment') {
-          await mod.signInWithRedirect(auth, provider);
-          return { mode: 'redirecting' as const };
-        }
-        throw err;
-      },
-    );
+    // Full-page redirect: no popup, so nothing for the browser to block.
+    return mod.signInWithRedirect(auth, provider).then(() => ({ mode: 'redirecting' as const }));
   }
 
   // Fallback path if clicked before preload finished

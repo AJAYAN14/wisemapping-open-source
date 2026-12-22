@@ -11,6 +11,10 @@
   },
   "rewrites": [
     {
+      "source": "/__/auth/:path*",
+      "destination": "https://wisemapping-personal.firebaseapp.com/__/auth/:path*"
+    },
+    {
       "source": "/api/restful/oauth2/:path(.*)",
       "destination": "/api/wm-oauth?__wm_path=/api/restful/oauth2/:path"
     },
