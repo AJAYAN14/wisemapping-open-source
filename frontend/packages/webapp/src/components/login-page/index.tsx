@@ -21,7 +21,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { useLocation } from 'react-router';
 import AccountAccessLayout from '../layout/AccountAccessLayout';
 import GoogleButton from '../common/google-button';
-import AppConfig from '../../classes/app-config';
+import AppConfig, { type FirebasePublicConfig } from '../../classes/app-config';
 import JwtTokenConfig from '../../classes/jwt-token-config';
 import { ClientContext } from '../../classes/provider/client-context';
 import { appLogger as log } from '../../utils/logger';
@@ -30,6 +30,7 @@ import { leaveTo, safeRedirectPath } from '../../utils/redirect';
 import { startOAuthFlow, takeOAuthFlow } from '../../utils/oauth-flow';
 import {
   consumeFirebaseRedirectIdToken,
+  preloadFirebaseAuth,
   signInWithFirebaseGoogle,
 } from '../../utils/firebase-client';
 import {
@@ -46,6 +47,9 @@ const LoginPage = (): React.ReactElement => {
   const intl = useIntl();
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
   const [firebaseAuthError, setFirebaseAuthError] = useState<string | null>(null);
+  const [firebaseConfig, setFirebaseConfig] = useState<FirebasePublicConfig | null>(
+    () => AppConfig.getFirebaseConfig() ?? null,
+  );
 
   const client = use(ClientContext);
   const location = useLocation();
@@ -91,7 +95,7 @@ const LoginPage = (): React.ReactElement => {
     return true;
   };
 
-  const handleGoogleLogin = async (): Promise<void> => {
+  const handleGoogleLogin = (): void => {
     setFirebaseAuthError(null);
     const authUrl = AppConfig.getGoogleOauth2Url();
     if (AppConfig.isMockEnv()) {
@@ -101,37 +105,50 @@ const LoginPage = (): React.ReactElement => {
     }
 
     const target = redirectUrl ? safeRedirectPath(redirectUrl) : undefined;
-    const remoteAuth = await AppConfig.fetchRemoteAuthConfig();
-    if (remoteAuth.authProvider === 'firebase' && remoteAuth.firebaseConfig) {
-      try {
-        const result = await signInWithFirebaseGoogle(remoteAuth.firebaseConfig);
-        if (result.mode === 'redirecting') {
-          return;
-        }
-        await exchangeFirebaseIdToken(result.idToken, target);
-        return;
-      } catch (err) {
-        log.error('Firebase Google sign-in failed:', err);
-        const code = (err as { code?: string })?.code;
-        setFirebaseAuthError(
-          code ? `Google 登录失败（${code}），请重试。` : 'Google 登录被取消或失败，请重试。',
-        );
-        return;
-      }
-    }
+    const cachedFbConfig = firebaseConfig ?? AppConfig.getFirebaseConfig() ?? null;
 
-    if (!authUrl) {
-      log.warn('Google OAuth URL is not configured.');
+    // Fast path: call signInWithPopup SYNCHRONOUSLY inside click gesture (no preceding await!)
+    if (cachedFbConfig) {
+      signInWithFirebaseGoogle(cachedFbConfig)
+        .then(async (result) => {
+          if (result.mode === 'redirecting') {
+            return;
+          }
+          await exchangeFirebaseIdToken(result.idToken, target);
+        })
+        .catch((err: unknown) => {
+          log.error('Firebase Google sign-in failed:', err);
+          const code = (err as { code?: string })?.code;
+          if (code === 'auth/popup-blocked') {
+            setFirebaseAuthError('浏览器拦截了 Google 登录弹窗，请在地址栏允许弹窗后重试。');
+            return;
+          }
+          setFirebaseAuthError(
+            code ? `Google 登录失败（${code}），请重试。` : 'Google 登录被取消或失败，请重试。',
+          );
+        });
       return;
     }
 
-    let finalAuthUrl = authUrl;
-    if (target) {
-      const url = new URL(authUrl);
-      url.searchParams.set('state', target);
-      finalAuthUrl = url.toString();
-    }
-    startOAuthFlow(finalAuthUrl, target);
+    void AppConfig.fetchRemoteAuthConfig().then((remoteAuth) => {
+      if (remoteAuth.authProvider === 'firebase' && remoteAuth.firebaseConfig) {
+        setFirebaseConfig(remoteAuth.firebaseConfig);
+        return preloadFirebaseAuth(remoteAuth.firebaseConfig).then(() => {
+          setFirebaseAuthError('登录组件已就绪，请再次点击「使用 Google 登录」。');
+        });
+      }
+      if (!authUrl) {
+        log.warn('Google OAuth URL is not configured.');
+        return;
+      }
+      let finalAuthUrl = authUrl;
+      if (target) {
+        const url = new URL(authUrl);
+        url.searchParams.set('state', target);
+        finalAuthUrl = url.toString();
+      }
+      startOAuthFlow(finalAuthUrl, target);
+    });
   };
 
   useEffect(() => {
@@ -155,6 +172,8 @@ const LoginPage = (): React.ReactElement => {
         try {
           const remoteAuth = await AppConfig.fetchRemoteAuthConfig();
           if (remoteAuth.authProvider === 'firebase' && remoteAuth.firebaseConfig) {
+            setFirebaseConfig(remoteAuth.firebaseConfig);
+            await preloadFirebaseAuth(remoteAuth.firebaseConfig);
             const redirectToken = await consumeFirebaseRedirectIdToken(remoteAuth.firebaseConfig);
             if (redirectToken) {
               const target = redirectUrl ? safeRedirectPath(redirectUrl) : undefined;
